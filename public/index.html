@@ -30,10 +30,24 @@
                 </div>
             </div>
 
+            <div id="gameSelectWrap">
+                <h2 class="form-signin-heading">選擇遊戲</h2>
+                <div class="game-select-buttons">
+                    <button onclick="selectGame('knife')" class="game-select-btn">
+                        <img src="./img/knife-back.png" class="game-select-icon" alt="匕首">
+                        <span>然後，將匕首交給他</span>
+                    </button>
+                    <button onclick="selectGame('dice')" class="game-select-btn">
+                        <img src="./img/card-back.png" class="game-select-icon" alt="骰子鎮">
+                        <span>骰子鎮</span>
+                    </button>
+                </div>
+            </div>
+
 			<div id="contentWrap">
                 <div>
                     <iframe id="desktop" width="1850" height="516"></iframe>
-	            <div id="players-container"></div>
+	                <div id="players-container"></div>
 	
 				<script>
 				// 玩家數量
@@ -159,32 +173,33 @@
 
 
 
-    <script type="text/javascript">
-        $( "#soundCoolDown" ).progressbar({
-            max: 5,
-            value : 0
-        });
-        $('#nickWrap').keypress(function(e) {
-            if(e.which == 13) Set_Nickname(); //監聽Ener鍵
-        });
-        $('#input_chat').keypress(function(e) {
-            if(e.which == 13) Send_Chat(); //監聽Enter鍵
-        });
-        
-        $('#contentWrap').hide();
-        for (let index = 0; index < 10; index++) {
-            $('#player'+index).hide();
-        }
-        $('#btn_back').hide();
-        $('input_Nickname').focus();
-        $("#soundCoolDown").hide();
-        $('#btn_start').draggable();
-        $('#btn_start').hide();
-        $('.choose').hide();
-        $("#menu").menu();
-        $('#menu').hide();
-        $(".choose").draggable();
-        $(document).tooltip();
-    </script>
-</body>
+        <script type="text/javascript">
+            $( "#soundCoolDown" ).progressbar({
+                max: 5,
+                value : 0
+            });
+            $('#nickWrap').keypress(function(e) {
+                if(e.which == 13) Set_Nickname(); //監聽Ener鍵
+            });
+            $('#input_chat').keypress(function(e) {
+                if(e.which == 13) Send_Chat(); //監聽Enter鍵
+            });
+            
+            $('#gameSelectWrap').hide();
+            $('#contentWrap').hide();
+            for (let index = 0; index < 10; index++) {
+                $('#player'+index).hide();
+            }
+            $('#btn_back').hide();
+            $('input_Nickname').focus();
+            $("#soundCoolDown").hide();
+            $('#btn_start').draggable();
+            $('#btn_start').hide();
+            $('.choose').hide();
+            $("#menu").menu();
+            $('#menu').hide();
+            $(".choose").draggable();
+            $(document).tooltip();
+        </script>
+    </body>
 </html>

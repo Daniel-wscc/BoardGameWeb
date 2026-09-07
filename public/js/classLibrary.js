@@ -36,6 +36,7 @@ var userList = [];
 var nickname = "";
 var myIndex = -1;
 var gameState;
+var currentGameType = "";
 
 var skill1Used = 0;
 var skill2Used = 0;
@@ -89,6 +90,7 @@ function initial() {
     lastAttackID = "";
     colorSkill = "";
     expose10Index = 0;
+    currentGameType = "";
     skillFlag = createDefaultSkillFlag();
     skillEffects = createDefaultSkillEffects();
 }

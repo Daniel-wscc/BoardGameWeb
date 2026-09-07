@@ -19,9 +19,15 @@ var messageHandlers = {
     },
     alreadyStart: function(msg) {
         gameState = 1;
+        $('#contentWrap').hide();
+        $('#gameSelectWrap').hide();
+        $('#nickWrap').fadeIn().show();
         $('#nickError').html("遊戲已經開始，請稍後加入");
     },
     duplicateName: function(msg) {
+        $('#contentWrap').hide();
+        $('#gameSelectWrap').hide();
+        $('#nickWrap').fadeIn().show();
         $('#nickError').html("<b>房間內已有相同名稱，請重新命名</b>");
     },
     disconnect: function(msg) {

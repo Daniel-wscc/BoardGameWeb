@@ -7,7 +7,7 @@ function handleTrueDamageMessage(wss, ws, gameData, msg) {
         subject: msg.id,
         to: msg.to
     };
-    broadcast(wss, serverMsg);
+    broadcast(wss, serverMsg, ws.gameType);
 }
 
 module.exports = handleTrueDamageMessage;

@@ -39,15 +39,8 @@ function Set_Nickname() {
             console.log(userList.indexOf(nickname.value));
             return;
         }
-        var msg = {
-            type: "login",
-            text: nickname.value,
-            id: document.getElementById("input_Nickname").value,
-            date: Date.now()
-        };
         $('#nickWrap').fadeOut().hide(1000);
-        $('#contentWrap').fadeIn().show(1000);
-        ws.send(JSON.stringify(msg));
+        $('#gameSelectWrap').fadeIn().show(1000);
         // $('#btn_start').show(1000);
     }
     else{
@@ -60,6 +53,24 @@ function Set_Nickname() {
 
     // $nickBox.val('');
 };
+
+function selectGame(gameType) {
+    if (gameType === 'dice') {
+        window.location.href = '/dice.html?name=' + encodeURIComponent(nickname.value);
+        return;
+    }
+    currentGameType = gameType;
+    var msg = {
+        type: "login",
+        text: nickname.value,
+        id: nickname.value,
+        gameType: gameType,
+        date: Date.now()
+    };
+    $('#gameSelectWrap').fadeOut().hide(1000);
+    $('#contentWrap').fadeIn().show(1000);
+    ws.send(JSON.stringify(msg));
+}
 
 function StartGame() {
     var msg = {

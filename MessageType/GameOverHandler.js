@@ -23,7 +23,7 @@ function handleGameOverMessage(wss, ws, gameData, msg) {
             serverMsg.text = "藍隊獲勝";
     }
     if (wss && wss.clients) {
-        broadcast(wss, serverMsg);
+        broadcast(wss, serverMsg, ws.gameType);
     }
     return serverMsg;
 }

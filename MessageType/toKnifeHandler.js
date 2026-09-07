@@ -12,7 +12,7 @@ function handleToKnifeMessage(wss, ws, gameData, msg) {
         id: '系統訊息',
         date: Date.now()
     };
-    broadcast(wss, serverMsg);
+    broadcast(wss, serverMsg, ws.gameType);
 }
 
 module.exports = handleToKnifeMessage;

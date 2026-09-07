@@ -5,7 +5,7 @@ function handleBroadcastMessage(wss, ws, gameData, msg) {
     var clientMsg = Object.assign({}, msg);
     clientMsg.haveKnife = gameData.haveKnife;
     clientMsg.userList = gameData.userList;
-    broadcast(wss, clientMsg);
+    broadcast(wss, clientMsg, ws.gameType);
     console.log("[handleBroadcastMessage] Received message:", msg.type);
 }
 

@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <title>骰子鎮 - Dice Town</title>
+    <link rel="stylesheet" type="text/css" href="./css/dice.css">
+</head>
+<body>
+    <script src="https://code.jquery.com/jquery-1.10.2.min.js"></script>
+    <script src="./js/dice.js"></script>
+    <script src="./js/dice-onMessage.js"></script>
+
+    <button id="btn_back" onclick="goBack()">← 返回</button>
+
+    <div class="dice-header">
+        <h1>骰子鎮</h1>
+    </div>
+
+    <!-- Lobby -->
+    <div id="lobby">
+        <h2>等待玩家加入...</h2>
+        <ul id="playerList"></ul>
+        <button id="btn_diceStart" onclick="startDiceGame()">開始遊戲</button>
+    </div>
+
+    <!-- Game Area -->
+    <div id="gameArea">
+        <!-- Info Bar -->
+        <div class="info-bar">
+            <div class="info-item">
+                <span class="value" id="infoMoney">$8</span>
+                我的金錢
+            </div>
+            <div class="info-item">
+                <span class="value" id="infoGoldMine">30</span>
+                剩餘金礦
+            </div>
+            <div class="info-item">
+                <span class="value" id="infoBank">$3</span>
+                銀行
+            </div>
+            <div class="info-item">
+                <span class="value" id="infoRoll">1 / 5</span>
+                擲骰輪次
+            </div>
+        </div>
+
+        <!-- Players Status -->
+        <div class="players-status"></div>
+
+        <!-- Dice Rolling Area -->
+        <div class="dice-area">
+            <h3>你的骰子</h3>
+            <div class="roll-info">等待開始...</div>
+
+            <!-- Kept Dice -->
+            <div class="kept-dice-section">
+                <h4>已保留</h4>
+                <div class="kept-dice-container">
+                    <span style="color: var(--text-secondary); font-size: 13px;">尚無保留的骰子</span>
+                </div>
+            </div>
+
+            <!-- Current Roll -->
+            <div class="dice-container"></div>
+
+            <!-- Action -->
+            <div class="action-bar">
+                <div class="cost-display">選擇要保留的骰子</div>
+                <button id="btn_confirmKeep" onclick="confirmKeep()" style="display:none;">確認保留</button>
+            </div>
+
+            <!-- Waiting -->
+            <div class="waiting-overlay">等待其他玩家選擇...</div>
+        </div>
+
+        <!-- All Hands Result -->
+        <div class="hand-result" style="display:none;"></div>
+
+        <!-- Chat Log -->
+        <div class="dice-chat">
+            <div id="diceChatLog"></div>
+        </div>
+    </div>
+</body>
+</html>

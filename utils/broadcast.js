@@ -7,10 +7,12 @@ function escapeHtml(str) {
         .replace(/'/g, '&#39;');
 }
 
-function broadcast(wss, data) {
+function broadcast(wss, data, gameType) {
     var json = JSON.stringify(data);
     wss.clients.forEach(function(client) {
-        client.send(json);
+        if (!gameType || client.gameType === gameType) {
+            client.send(json);
+        }
     });
 }
 

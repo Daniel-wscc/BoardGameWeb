@@ -26,77 +26,117 @@ const server = http.createServer(app).listen(PORT, () => console.log(`Listening 
 //將 express 交給 SocketServer 開啟 WebSocket 的服務
 const wss = new SocketServer({ server });
 
-var gameData = {
-	userList: [],
-	blueTeam: [],
-	redTeam: [],
-	neutral: [],
-	gameState: 0,
-	shuffle: [],
-	haveKnife: "",
-	purpleBeenUsed: false,
-};
-function gameInitial() {
-	gameData.blueTeam = [];
-	gameData.redTeam = [];
-	gameData.neutral = [];
-	gameData.gameState = 0;
-	gameData.shuffle = [];
-	gameData.purpleBeenUsed = false;
-	gameData.haveKnife = "";
+var games = new Map();
+
+function createGameData(gameType) {
+	if (gameType === 'dice') {
+		return {
+			gameType: 'dice',
+			userList: [],
+			gameState: 0,        // 0=等待, 1=擲骰中
+			players: {},         // { name: { money, nuggets, properties, storeCards, keptDice, currentDice } }
+			goldMine: 30,
+			bank: 3,
+			stagecoach: 0,
+			round: 0,
+			rollNumber: 0,       // 目前第幾輪擲骰 (1~5)
+			playersReady: [],    // 已選完保留的玩家
+		};
+	}
+	return {
+		gameType: 'knife',
+		userList: [],
+		blueTeam: [],
+		redTeam: [],
+		neutral: [],
+		gameState: 0,
+		shuffle: [],
+		haveKnife: "",
+		purpleBeenUsed: false,
+	};
 }
-module.exports = gameInitial;
+
+function getOrCreateGame(gameType) {
+	if (!games.has(gameType)) {
+		games.set(gameType, createGameData(gameType));
+	}
+	return games.get(gameType);
+}
+
+function gameInitial(gameType) {
+	var gameData = games.get(gameType);
+	if (gameData) {
+		gameData.blueTeam = [];
+		gameData.redTeam = [];
+		gameData.neutral = [];
+		gameData.gameState = 0;
+		gameData.shuffle = [];
+		gameData.purpleBeenUsed = false;
+		gameData.haveKnife = "";
+	}
+}
+module.exports = { gameInitial, getOrCreateGame };
 const messageHandlers = require('./messageHandler');
 // messageHandlers.userList = userList;
 // messageHandlers.gameState = gameState;
 
 wss.on('connection',function connection(ws){
-    // messageHandlers.ws = ws;
-    //連結時執行此 console 提示
-    // console.log('Client connected')
-
-    wss.clients.forEach(client => {
-        var firstUserList = {
-            type: "firstUserList",
-            user: gameData.userList,
-            gameState: gameData.gameState
-        }
-        client.send(JSON.stringify(firstUserList));
-    })
-
     ws.onmessage = function(receivedData) {
         var msg = JSON.parse(receivedData.data);
         var messageType = msg.type;
         console.log(msg);
 
-        // 使用訊息處理器處理訊息
+        // login 訊息特殊處理：設定 gameType 後取得對應 gameData
+        if (messageType === 'login') {
+            messageHandlers[messageType](wss, ws, getOrCreateGame(msg.gameType || 'knife'), msg);
+            return;
+        }
+        if (messageType === 'dice_login') {
+            messageHandlers[messageType](wss, ws, getOrCreateGame('dice'), msg);
+            return;
+        }
+
+        // 其餘訊息：根據 ws.gameType 取得對應 gameData
         if (Object.prototype.hasOwnProperty.call(messageHandlers, messageType)) {
-            messageHandlers[messageType](wss, ws, gameData, msg);
-        } 
+            var gameData = ws.gameType ? games.get(ws.gameType) : null;
+            if (gameData) {
+                messageHandlers[messageType](wss, ws, gameData, msg);
+            }
+        }
 		else {
-            // 未知訊息類型的處理邏輯
             console.warn("Unknown message type:", messageType);
 		}
     }
 
     ws.on('close', () => {
+        if (!ws.gameType) return;
+        var gameData = games.get(ws.gameType);
+        if (!gameData) return;
+
         if (gameData.userList.indexOf(ws.id) != -1) {
-            // 只在遊戲中的玩家斷線時才重置遊戲
             gameData.gameState = 0;
-            gameInitial();
+            gameInitial(ws.gameType);
             gameData.userList.splice(gameData.userList.indexOf(ws.id), 1);
+
+            var leave = {
+                type: "disconnect",
+                text: ws.id + " 離開了房間",
+                user: gameData.userList,
+                id: '系統訊息',
+                date: Date.now()
+            };
+            // 只廣播給同頻道的玩家
             wss.clients.forEach(client => {
-                var leave = {
-                    type: "disconnect",
-                    text: ws.id + " 離開了房間",
-                    user: gameData.userList,
-                    id: '系統訊息',
-                    date: Date.now()
-                };
-                client.send(JSON.stringify(leave));
-                console.log(leave);
+                if (client.gameType === ws.gameType) {
+                    client.send(JSON.stringify(leave));
+                }
             });
-            console.log(ws.id + ' Close connected');
+            console.log(ws.id + ' Close connected from channel: ' + ws.gameType);
+
+            // 清理空房間
+            if (gameData.userList.length === 0) {
+                games.delete(ws.gameType);
+            }
         }
     });
 });

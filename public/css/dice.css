@@ -1,0 +1,431 @@
+@import url('https://fonts.googleapis.com/css2?family=Cinzel:wght@400;600;700;900&family=Noto+Sans+TC:wght@400;500;700;900&display=swap');
+
+:root {
+    --bg-darkest: #0a0a14;
+    --bg-dark: #12121f;
+    --bg-panel: #1a1a2e;
+    --bg-card: #16213e;
+    --bg-input: #0f3460;
+    --gold: #d4a843;
+    --gold-light: #f0d78c;
+    --gold-dark: #a67c2e;
+    --border-ornate: #6b5b3e;
+    --border-gold: #d4a843;
+    --shadow-gold: rgba(212, 168, 67, 0.3);
+    --text-primary: #e8d5b7;
+    --text-secondary: #b8a080;
+    --text-highlight: #f0d78c;
+    --accent-red: #c0392b;
+    --accent-green: #27ae60;
+}
+
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+body {
+    background: var(--bg-darkest);
+    background-image:
+        radial-gradient(ellipse at 20% 50%, rgba(138, 100, 40, 0.08) 0%, transparent 50%),
+        radial-gradient(ellipse at 80% 50%, rgba(40, 60, 138, 0.06) 0%, transparent 50%);
+    font-family: 'Noto Sans TC', 'Cinzel', serif;
+    color: var(--text-primary);
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+}
+
+/* --- Header --- */
+.dice-header {
+    text-align: center;
+    padding: 20px;
+    font-family: 'Cinzel', serif;
+}
+
+.dice-header h1 {
+    font-size: 36px;
+    color: var(--gold);
+    text-shadow: 0 0 20px rgba(212, 168, 67, 0.3);
+}
+
+/* --- Lobby --- */
+#lobby {
+    text-align: center;
+    padding: 30px;
+    background: linear-gradient(145deg, var(--bg-panel), var(--bg-dark));
+    border: 2px solid var(--border-ornate);
+    border-radius: 16px;
+    margin: 20px;
+    min-width: 400px;
+}
+
+#lobby h2 {
+    color: var(--gold-light);
+    margin-bottom: 16px;
+    font-size: 22px;
+}
+
+#playerList {
+    list-style: none;
+    margin: 16px 0;
+}
+
+#playerList li {
+    padding: 8px 16px;
+    margin: 4px 0;
+    background: var(--bg-card);
+    border: 1px solid var(--border-ornate);
+    border-radius: 8px;
+    font-size: 16px;
+}
+
+#btn_diceStart {
+    margin-top: 16px;
+    padding: 14px 40px;
+    font-size: 20px;
+    font-weight: 700;
+    color: var(--bg-darkest);
+    background: linear-gradient(180deg, var(--gold-light), var(--gold), var(--gold-dark));
+    border: 2px solid var(--gold);
+    border-radius: 10px;
+    cursor: pointer;
+    transition: all 0.3s ease;
+    font-family: 'Noto Sans TC', serif;
+}
+
+#btn_diceStart:hover {
+    box-shadow: 0 4px 25px rgba(212, 168, 67, 0.5);
+    transform: translateY(-2px);
+}
+
+/* --- Game Area --- */
+#gameArea {
+    display: none;
+    width: 100%;
+    max-width: 900px;
+    padding: 20px;
+}
+
+/* --- Info Bar --- */
+.info-bar {
+    display: flex;
+    justify-content: space-around;
+    padding: 12px;
+    background: var(--bg-panel);
+    border: 1px solid var(--border-ornate);
+    border-radius: 12px;
+    margin-bottom: 20px;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.info-item {
+    text-align: center;
+    font-size: 14px;
+    color: var(--text-secondary);
+}
+
+.info-item .value {
+    font-size: 24px;
+    font-weight: 700;
+    color: var(--gold-light);
+    display: block;
+}
+
+/* --- Players Status --- */
+.players-status {
+    display: flex;
+    gap: 12px;
+    justify-content: center;
+    flex-wrap: wrap;
+    margin-bottom: 20px;
+}
+
+.player-status {
+    padding: 10px 16px;
+    background: var(--bg-card);
+    border: 2px solid var(--border-ornate);
+    border-radius: 10px;
+    text-align: center;
+    min-width: 120px;
+    transition: border-color 0.3s;
+}
+
+.player-status.ready {
+    border-color: var(--accent-green);
+}
+
+.player-status.me {
+    border-color: var(--gold);
+}
+
+.player-status .name {
+    font-weight: 700;
+    font-size: 14px;
+    margin-bottom: 4px;
+}
+
+.player-status .status-text {
+    font-size: 12px;
+    color: var(--text-secondary);
+}
+
+/* --- Dice Area --- */
+.dice-area {
+    text-align: center;
+    padding: 30px;
+    background: linear-gradient(145deg, var(--bg-panel), var(--bg-dark));
+    border: 2px solid var(--border-ornate);
+    border-radius: 16px;
+    margin-bottom: 20px;
+}
+
+.dice-area h3 {
+    color: var(--gold-light);
+    margin-bottom: 8px;
+    font-size: 18px;
+}
+
+.roll-info {
+    color: var(--text-secondary);
+    margin-bottom: 16px;
+    font-size: 14px;
+}
+
+.dice-container {
+    display: flex;
+    gap: 12px;
+    justify-content: center;
+    flex-wrap: wrap;
+    margin-bottom: 20px;
+}
+
+/* --- Kept Dice --- */
+.kept-dice-section {
+    margin-bottom: 20px;
+}
+
+.kept-dice-section h4 {
+    color: var(--text-secondary);
+    font-size: 14px;
+    margin-bottom: 8px;
+}
+
+.kept-dice-container {
+    display: flex;
+    gap: 8px;
+    justify-content: center;
+    min-height: 60px;
+}
+
+.kept-die {
+    width: 55px;
+    height: 55px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 20px;
+    font-weight: 700;
+    background: var(--bg-card);
+    border: 2px solid var(--gold-dark);
+    border-radius: 10px;
+    color: var(--gold-light);
+    opacity: 0.7;
+}
+
+/* --- Single Die --- */
+.die {
+    width: 70px;
+    height: 70px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 26px;
+    font-weight: 900;
+    background: linear-gradient(145deg, #2a2a3e, var(--bg-card));
+    border: 3px solid var(--border-ornate);
+    border-radius: 12px;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    color: var(--text-primary);
+    user-select: none;
+}
+
+.die:hover {
+    border-color: var(--gold);
+    transform: translateY(-3px);
+}
+
+.die.selected {
+    border-color: var(--gold);
+    background: linear-gradient(145deg, #3a3520, #2a2815);
+    box-shadow: 0 0 15px var(--shadow-gold);
+    color: var(--gold-light);
+}
+
+.die.locked {
+    opacity: 0.5;
+    cursor: default;
+    pointer-events: none;
+}
+
+/* --- Action Bar --- */
+.action-bar {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 20px;
+    flex-wrap: wrap;
+}
+
+.cost-display {
+    font-size: 16px;
+    color: var(--text-secondary);
+}
+
+.cost-display .cost-value {
+    color: var(--gold);
+    font-weight: 700;
+}
+
+#btn_confirmKeep {
+    padding: 12px 32px;
+    font-size: 18px;
+    font-weight: 700;
+    color: var(--bg-darkest);
+    background: linear-gradient(180deg, var(--gold-light), var(--gold), var(--gold-dark));
+    border: 2px solid var(--gold);
+    border-radius: 10px;
+    cursor: pointer;
+    transition: all 0.3s ease;
+    font-family: 'Noto Sans TC', serif;
+}
+
+#btn_confirmKeep:hover {
+    box-shadow: 0 4px 25px rgba(212, 168, 67, 0.5);
+}
+
+#btn_confirmKeep:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+}
+
+/* --- Chat --- */
+.dice-chat {
+    background: var(--bg-panel);
+    border: 1px solid var(--border-ornate);
+    border-radius: 12px;
+    padding: 12px;
+    margin-top: 20px;
+}
+
+#diceChatLog {
+    height: 150px;
+    overflow-y: auto;
+    padding: 8px;
+    font-size: 13px;
+    color: var(--text-secondary);
+    line-height: 1.6;
+}
+
+#diceChatLog .system {
+    color: var(--gold-dark);
+}
+
+/* --- Waiting overlay --- */
+.waiting-overlay {
+    display: none;
+    text-align: center;
+    padding: 20px;
+    color: var(--gold-light);
+    font-size: 18px;
+}
+
+.waiting-overlay.show {
+    display: block;
+}
+
+/* --- Results --- */
+.hand-result {
+    text-align: center;
+    padding: 20px;
+    background: linear-gradient(145deg, var(--bg-panel), var(--bg-dark));
+    border: 2px solid var(--gold);
+    border-radius: 16px;
+    margin-top: 20px;
+}
+
+.hand-result h3 {
+    color: var(--gold);
+    margin-bottom: 12px;
+}
+
+.final-hands {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 16px;
+    justify-content: center;
+}
+
+.final-hand {
+    background: var(--bg-card);
+    border: 1px solid var(--border-ornate);
+    border-radius: 10px;
+    padding: 12px;
+    min-width: 140px;
+}
+
+.final-hand .player-name {
+    font-weight: 700;
+    color: var(--gold-light);
+    margin-bottom: 8px;
+}
+
+.final-hand .hand-dice {
+    display: flex;
+    gap: 4px;
+    justify-content: center;
+}
+
+.final-hand .mini-die {
+    width: 36px;
+    height: 36px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 14px;
+    font-weight: 700;
+    background: var(--bg-panel);
+    border: 1px solid var(--border-ornate);
+    border-radius: 6px;
+}
+
+/* --- Back Button --- */
+#btn_back {
+    position: fixed;
+    top: 15px;
+    left: 15px;
+    padding: 8px 16px;
+    background: var(--bg-panel);
+    border: 1px solid var(--border-ornate);
+    border-radius: 8px;
+    color: var(--text-primary);
+    cursor: pointer;
+    font-family: 'Noto Sans TC', serif;
+    font-size: 14px;
+    z-index: 100;
+}
+
+#btn_back:hover {
+    border-color: var(--gold);
+}
+
+/* --- Responsive --- */
+@media screen and (max-width: 600px) {
+    .dice-header h1 { font-size: 24px; }
+    #lobby { min-width: unset; width: 90%; }
+    .die { width: 56px; height: 56px; font-size: 22px; }
+    .kept-die { width: 44px; height: 44px; font-size: 16px; }
+    .info-bar { gap: 4px; }
+    .info-item .value { font-size: 18px; }
+    .player-status { min-width: 90px; padding: 8px; }
+}

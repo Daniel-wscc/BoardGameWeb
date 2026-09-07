@@ -15,6 +15,10 @@ const handleSkillMessage = require('./MessageType/SkillHandler');
 //const handleUnProtectMessage = require('./MessageType/DELETEUnProtectHandler');
 const handleGameOverMessage = require('./MessageType/GameOverHandler');
 
+// 骰子鎮 handlers
+const handleDiceLogin = require('./DiceTown/diceLoginHandler');
+const handleStartDiceGame = require('./DiceTown/startDiceGameHandler');
+const handleKeepDice = require('./DiceTown/keepDiceHandler');
 
 var messageHandlers = {
     'login': handleLoginMessage,
@@ -32,6 +36,10 @@ var messageHandlers = {
     'trueDamage': handleTrueDamageMessage,
     'skill': handleSkillMessage,
     'GameOver': handleGameOverMessage,
+    // 骰子鎮
+    'dice_login': handleDiceLogin,
+    'dice_startGame': handleStartDiceGame,
+    'dice_keepDice': handleKeepDice,
 };
 
 module.exports = messageHandlers;

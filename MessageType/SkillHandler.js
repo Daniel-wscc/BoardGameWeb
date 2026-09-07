@@ -48,7 +48,7 @@ function handleSkillMessage(wss, ws, gameData, msg) {
             serverMsg.text = "<b> " + safeId + "</b> 將折扇給予 <b>" + safeTo + "</b> 。";
             break;
     }
-    broadcast(wss, serverMsg);
+    broadcast(wss, serverMsg, ws.gameType);
 }
 
 module.exports = handleSkillMessage;
