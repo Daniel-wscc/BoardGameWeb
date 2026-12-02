@@ -1,142 +1,46 @@
-//import express 和 ws 套件
-const express = require('express')
-const http = require('http');
-// const fs = require('fs');
-const SocketServer = require('ws').Server
-
-//指定開啟的 port
-const PORT = 3000
-
-// 用 NAS 的反向代理處理 SSL，後端直接用一般的 HTTP
-// const privateKey = fs.readFileSync('./CA/privkey.pem', 'utf8');
-// const certificate = fs.readFileSync('./CA/cert.pem', 'utf8');
-// const ca = fs.readFileSync('./CA/chain.pem', 'utf8'); // (可選) 有時需要中介憑證
-
-// const credentials = { key: privateKey, cert: certificate, ca: ca };
-
-//創建 express 的物件，並綁定及監聽 3000 port ，且設定開啟後在 console 中提示
-// const server = express()
-//     .listen(PORT, () => console.log(`Listening on ${PORT}`))
-const path = require('path');
-const app = express();
-// 設置靜態文件目錄
-app.use(express.static(path.join(__dirname, 'public')));
-
-const server = http.createServer(app).listen(PORT, () => console.log(`Listening on ${PORT}`));
-//將 express 交給 SocketServer 開啟 WebSocket 的服務
-const wss = new SocketServer({ server });
-
-var games = new Map();
-
-function createGameData(gameType) {
-	if (gameType === 'dice') {
-		return {
-			gameType: 'dice',
-			userList: [],
-			gameState: 0,        // 0=等待, 1=擲骰中
-			players: {},         // { name: { money, nuggets, properties, storeCards, keptDice, currentDice } }
-			goldMine: 30,
-			bank: 3,
-			stagecoach: 0,
-			round: 0,
-			rollNumber: 0,       // 目前第幾輪擲骰 (1~5)
-			playersReady: [],    // 已選完保留的玩家
-		};
-	}
-	return {
-		gameType: 'knife',
-		userList: [],
-		blueTeam: [],
-		redTeam: [],
-		neutral: [],
-		gameState: 0,
-		shuffle: [],
-		haveKnife: "",
-		purpleBeenUsed: false,
-	};
+'use strict';
+const express=require('express');
+const http=require('http');
+const {WebSocketServer}=require('ws');
+const path=require('path');
+const handlers=require('./messageHandler');
+const {broadcast,escapeHtml}=require('./utils/broadcast');
+function initialData(gameType){
+    if(gameType==='dice')return {gameType,userList:[],gameState:0,players:{},goldMine:30,bank:3,stagecoach:0,round:0,rollNumber:0,playersReady:[]};
+    return {gameType:'knife',userList:[],gameState:0,knife:null,haveKnife:''};
 }
-
-function getOrCreateGame(gameType) {
-	if (!games.has(gameType)) {
-		games.set(gameType, createGameData(gameType));
-	}
-	return games.get(gameType);
-}
-
-function gameInitial(gameType) {
-	var gameData = games.get(gameType);
-	if (gameData) {
-		gameData.blueTeam = [];
-		gameData.redTeam = [];
-		gameData.neutral = [];
-		gameData.gameState = 0;
-		gameData.shuffle = [];
-		gameData.purpleBeenUsed = false;
-		gameData.haveKnife = "";
-	}
-}
-module.exports = { gameInitial, getOrCreateGame };
-const messageHandlers = require('./messageHandler');
-// messageHandlers.userList = userList;
-// messageHandlers.gameState = gameState;
-
-wss.on('connection',function connection(ws){
-    ws.onmessage = function(receivedData) {
-        var msg = JSON.parse(receivedData.data);
-        var messageType = msg.type;
-        console.log(msg);
-
-        // login 訊息特殊處理：設定 gameType 後取得對應 gameData
-        if (messageType === 'login') {
-            messageHandlers[messageType](wss, ws, getOrCreateGame(msg.gameType || 'knife'), msg);
-            return;
-        }
-        if (messageType === 'dice_login') {
-            messageHandlers[messageType](wss, ws, getOrCreateGame('dice'), msg);
-            return;
-        }
-
-        // 其餘訊息：根據 ws.gameType 取得對應 gameData
-        if (Object.prototype.hasOwnProperty.call(messageHandlers, messageType)) {
-            var gameData = ws.gameType ? games.get(ws.gameType) : null;
-            if (gameData) {
-                messageHandlers[messageType](wss, ws, gameData, msg);
+function createGameServer(){
+    const app=express();app.use(express.static(path.join(__dirname,'public')));
+    const server=http.createServer(app),wss=new WebSocketServer({server,maxPayload:16384}),games=new Map();
+    function game(type){if(!games.has(type))games.set(type,initialData(type));return games.get(type);}
+    wss.on('connection',ws=>{
+        ws.on('message',raw=>{
+            let msg;try{msg=JSON.parse(raw);}catch{return;}
+            if(!msg||typeof msg.type!=='string')return;
+            const type=msg.type;
+            if(type==='login'||type==='dice_login'){
+                if(ws.id||ws.gameType)return;
+                if(type==='login'&&msg.gameType&&msg.gameType!=='knife')return;
+                if(typeof msg.id!=='string'||!msg.id.trim()||msg.id.length>40)return;
+                handlers[type](wss,ws,game(type==='dice_login'?'dice':'knife'),msg);return;
             }
-        }
-		else {
-            console.warn("Unknown message type:", messageType);
-		}
-    }
-
-    ws.on('close', () => {
-        if (!ws.gameType) return;
-        var gameData = games.get(ws.gameType);
-        if (!gameData) return;
-
-        if (gameData.userList.indexOf(ws.id) != -1) {
-            gameData.gameState = 0;
-            gameInitial(ws.gameType);
-            gameData.userList.splice(gameData.userList.indexOf(ws.id), 1);
-
-            var leave = {
-                type: "disconnect",
-                text: ws.id + " 離開了房間",
-                user: gameData.userList,
-                id: '系統訊息',
-                date: Date.now()
-            };
-            // 只廣播給同頻道的玩家
-            wss.clients.forEach(client => {
-                if (client.gameType === ws.gameType) {
-                    client.send(JSON.stringify(leave));
-                }
-            });
-            console.log(ws.id + ' Close connected from channel: ' + ws.gameType);
-
-            // 清理空房間
-            if (gameData.userList.length === 0) {
-                games.delete(ws.gameType);
-            }
-        }
+            const data=games.get(ws.gameType);
+            if(!data||!ws.id||!data.userList.includes(ws.id)||!Object.hasOwn(handlers,type))return;
+            if(type.startsWith('dice_')?ws.gameType!=='dice':ws.gameType!=='knife')return;
+            handlers[type](wss,ws,data,msg);
+        });
+        ws.on('close',()=>{
+            const data=games.get(ws.gameType);if(!data||!data.userList.includes(ws.id))return;
+            // Existing product behavior: a disconnect aborts the match for everyone.
+            const users=data.userList.filter(id=>id!==ws.id),fresh=initialData(ws.gameType);
+            fresh.userList=users;
+            if(ws.gameType==='dice')fresh.players=Object.fromEntries(users.map(id=>[id,data.players[id]]));
+            games.set(ws.gameType,fresh);
+            broadcast(wss,{type:'disconnect',text:escapeHtml(ws.id)+' 離開房間，本局已取消',user:users,gameState:0,id:'系統訊息',date:Date.now()},ws.gameType);
+            if(!users.length)games.delete(ws.gameType);
+        });
     });
-});
+    return {server,wss,games};
+}
+if(require.main===module){const {server}=createGameServer();const port=Number(process.env.PORT)||3000;server.listen(port,()=>console.log('Listening on '+port));}
+module.exports={createGameServer};

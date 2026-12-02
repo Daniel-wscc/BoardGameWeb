@@ -1,434 +1,134 @@
-//使用 WebSocket 的網址向 Server 開啟連結
-let protocol = window.location.protocol === 'https:' ? 'wss://' : 'ws://';
-let wsUrl = (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1') 
-    ? protocol + window.location.hostname + ':3000' 
-    : protocol + window.location.hostname;
-let ws = new WebSocket(wsUrl);
-
-function getLength(str){
-    return str.replace(/[^\x00-\xff]/g,"OO").length;
+/* The browser renders server decisions; it never applies game rules locally. */
+const roleNames=['調查官','長老','刺客','弄臣','煉金術師','靈喻者','衛士','狂戰士','法師','舞妓'];
+const tokenNames={B:'藍色',R:'紅色',N:'未知'};
+let nickname='', gameView=null, selection=null, pending=false, lastEvent='';
+const protocol=location.protocol==='https:'?'wss://':'ws://';
+const local=location.hostname==='localhost'||location.hostname==='127.0.0.1';
+const ws=new WebSocket(protocol+location.hostname+(local?':3000':''));
+const el=id=>document.getElementById(id);
+function show(id,visible){el(id).hidden=!visible;}
+function send(type,extra={}) {if(ws.readyState===1)ws.send(JSON.stringify({type,...extra}));}
+function Set_Nickname(){
+    const value=el('input_Nickname').value.trim();
+    if(!value || /\s/.test(value)||value.replace(/[^\x00-\xff]/g,'OO').length>10){el('nickError').textContent='名字限 10 個英數字或 5 個中文字，不含空白';return;}
+    if(ws.readyState!==1){el('nickError').textContent='尚未連線，請稍後重試';return;}
+    nickname=value;show('nickWrap',false);show('gameSelectWrap',true);
 }
-
-function Set_Nickname() {
-    if (ws.readyState === 1) {
-        nickname = document.getElementById("input_Nickname")
-
-        if (nickname.value.length < 1) {
-            $('#nickError').html("<b>請輸入名稱</b>");
-            return;
+function selectGame(type){
+    if(type==='dice'){location.href='/dice.html?name='+encodeURIComponent(nickname);return;}
+    send('login',{id:nickname,gameType:'knife'});
+}
+function StartGame(){send('startGame');}
+function submitAction(action,extra={}){
+    if(pending||!gameView)return;
+    el('action-error').textContent='';pending=true;send('knifeAction',{gameId:gameView.gameId,revision:gameView.revision,action,...extra});
+    el('decision-actions').querySelectorAll('button').forEach(b=>b.disabled=true);
+}
+function button(label,handler,parent=el('decision-actions')){
+    const b=document.createElement('button');b.type='button';b.textContent=label;b.onclick=handler;parent.appendChild(b);return b;
+}
+function targetClick(id){
+    if(!selection||pending||!selection.targets.includes(id))return;
+    if(selection.action!=='ability')return submitAction(selection.action,{target:id});
+    const at=selection.chosen.indexOf(id);
+    if(at>=0)selection.chosen.splice(at,1);
+    else if(selection.chosen.length<selection.count)selection.chosen.push(id);
+    renderActions();
+}
+function renderActions(){
+    const box=el('decision-actions');box.replaceChildren();
+    document.querySelectorAll('.player').forEach(p=>{p.classList.remove('eligible','selected');p.setAttribute('aria-disabled','true');});
+    if(!gameView)return;
+    if(selection){
+        const ability=selection.action==='ability';
+        const labels={attack:'攻擊',pass:'傳刀',accept:'接受干涉'};
+        el('decision-title').textContent=ability?(selection.rank===0?'先選真詛咒對象，再選假詛咒對象':'選擇能力目標'):'選擇'+labels[selection.action]+'對象';
+        selection.targets.forEach(id=>{
+            const chosen=selection.chosen?.includes(id);
+            const prefix=chosen?(selection.rank===0&&selection.chosen[0]===id?'真詛咒：':'已選：'):'';
+            const b=button(prefix+id,()=>targetClick(id));b.setAttribute('aria-pressed',String(!!chosen));
+            const card=el('player'+gameView.players.findIndex(p=>p.id===id));
+            card.classList.add('eligible');card.setAttribute('aria-disabled','false');if(chosen)card.classList.add('selected');
+        });
+        if(ability){
+            if(selection.rank===4){
+                selection.modes.forEach(mode=>button(mode==='Heal'?'治療一點傷害':'造成一點傷害',()=>submitAction('ability',{targets:selection.chosen,mode})).disabled=selection.chosen.length!==1);
+            }else button('確認使用（'+selection.chosen.length+'/'+selection.count+'）',()=>submitAction('ability',{targets:selection.chosen})).disabled=selection.chosen.length!==selection.count;
         }
-        if (nickname.value.indexOf(" ") != -1) {
-            $('#nickError').html("<b>字打好==</b>");
-            return;
+        button('返回',()=>{selection=null;renderActions();});return;
+    }
+    const titles={turn:'選擇行動',defend:'承受攻擊或請求干涉',reveal:'選擇揭露的指示物',ability:'是否使用角色能力？',heal:'選擇治療的傷口',ended:gameView.event};
+    el('decision-title').textContent=gameView.actions.length?titles[gameView.phase.type]:'等待 '+(gameView.phase.actor||'')+' 操作';
+    if(gameView.actions.some(a=>a.action==='intervene'))el('decision-title').textContent='是否替對方承受傷害？';
+    if(gameView.status==='ended')el('decision-title').textContent=gameView.event;
+    const labels={pass:'跳過並傳刀',attack:'攻擊',bear:'自行承受',help:'請求干涉',intervene:'提出干涉',accept:'接受干涉',decline:'不使用能力',ability:'使用能力'};
+    gameView.actions.forEach(a=>{
+        if(a.action==='reveal'){
+            a.options.forEach(o=>button(o.slot===0?'揭露等級 '+roleNames[Number(gameView.role[1])]:'揭露'+tokenNames[o.token]+'陣營（'+o.slot+'）',()=>submitAction('reveal',o)));return;
         }
-        if (getLength(nickname.value) > 10) {
-            $('#nickError').html("<b>名字太長了啦==你有什麼毛病</b>");
-            return;
+        if(a.action==='heal'){
+            const me=gameView.players.find(p=>p.id===nickname);
+            a.slots.forEach(slot=>button(slot===0?'治療等級傷口':'治療'+tokenNames[me.tokens[slot]]+'陣營傷口',()=>submitAction('heal',{slot})));return;
         }
-        if (gameState == 1) {
-            $('#nickError').html("<b>遊戲已經開始，請稍後加入</b>");
-            return;
-        }
-        if (userList.indexOf(nickname.value) > -1   ) {
-            $('#nickError').html("<b>房間內已有相同名稱，請重新命名</b>");
-            console.log(userList.indexOf(nickname.value));
-            return;
-        }
-        if (userList.length >= 10) {
-            $('#nickError').html("<b>房間滿了啦好扯，是不是有人多開啊==</b>");
-            console.log(userList.indexOf(nickname.value));
-            return;
-        }
-        $('#nickWrap').fadeOut().hide(1000);
-        $('#gameSelectWrap').fadeIn().show(1000);
-        // $('#btn_start').show(1000);
-    }
-    else{
-        $('#nickError').html('無法建立連線，請重新整理或稍後嘗試!');
-        return;
-    }
-
-
-    // socket.emit('new user', $nickBox.val() );
-
-    // $nickBox.val('');
-};
-
-function selectGame(gameType) {
-    if (gameType === 'dice') {
-        window.location.href = '/dice.html?name=' + encodeURIComponent(nickname.value);
-        return;
-    }
-    currentGameType = gameType;
-    var msg = {
-        type: "login",
-        text: nickname.value,
-        id: nickname.value,
-        gameType: gameType,
-        date: Date.now()
-    };
-    $('#gameSelectWrap').fadeOut().hide(1000);
-    $('#contentWrap').fadeIn().show(1000);
-    ws.send(JSON.stringify(msg));
+        const b=button(labels[a.action],()=>{
+            if(a.targets){selection={...a,chosen:[]};renderActions();}
+            else submitAction(a.action);
+        });
+        if(a.targets&&!a.targets.length)b.disabled=true;
+    });
 }
-
-function StartGame() {
-    var msg = {
-        type: "startGame",
-        //text: _nickname.value,
-        //id: document.getElementById("input_Nickname").value,
-        //date: Date.now()
-    };
-    if (ws.readyState === 1) {
-        ws.send(JSON.stringify(msg));
-    }
+function renderState(view){
+    // Clear all local choices when an authoritative state arrives, including errors.
+    const previous=gameView;
+    gameView=view;selection=null;pending=false;
+    show('nickWrap',false);show('gameSelectWrap',false);show('contentWrap',true);
+    show('btn_start',view.status==='ended'&&view.players[0].id===nickname);
+    el('my-role').textContent='你的角色：'+(view.role[1]==='0'?'獨立陣營':view.role[0]==='B'?'藍隊':'紅隊')+'・'+roleNames[Number(view.role[1])]+(view.trueCurse?'｜真詛咒：'+view.trueCurse:'');
+    el('game-status').textContent=view.status==='ended'?view.event:'持刀者：'+view.holder+'｜'+view.event;
+    renderPlayers(view.players);
+    view.players.forEach((p,i)=>{
+        const card=el('player'+i), known=p.role||(p.id===nickname?view.role:(Object.hasOwn(view.known,p.id)?view.known[p.id]:null));
+        card.querySelector('.card').src='./img/'+(known|| (view.clue.id===p.id?'card-'+view.clue.team:'card-back'))+'.png';
+        card.querySelector('.knife').src='./img/'+(view.holder===p.id?'knife':'knife-back')+'.png';
+        p.tokens.forEach((token,slot)=>{
+            const mark=card.querySelector('.selection'+(slot+1));
+            mark.style.backgroundImage=token?'url("./img/'+(slot===0?'skill-':'expose-')+token+'.png")':'none';
+            mark.title=token?(slot===0?'等級 '+token:tokenNames[token]+'陣營'):'未揭露';
+        });
+        const items=[p.quill?'leader':null,p.shields[0]?p.shields[0]+'-guard':null,p.sword?p.sword+'-sword':null,p.staff?'magic':null,p.fan?'fan':null,p.cursed?'curse':null];
+        const descriptions=['族長改由最大數字角色擔任',p.shields.length?'盾牌保護：'+p.shields.join('、'):'','守護中','法杖：陣營指示物改為未知','折扇：不能接受干涉','詛咒：結束時揭曉'];
+        items.forEach((item,j)=>{const mark=card.querySelector('.item'+(j+1));mark.style.backgroundImage=item?'url("./img/'+item+'.png")':'none';mark.title=item?descriptions[j]:'';});
+    });
+    renderActions();
+    if(previous?.gameId!==view.gameId || (view.actions.length && !previous?.actions.length))el('game-controls').scrollIntoView({block:'start'});
+    const key=view.gameId+':'+view.revision;
+    if(key!==lastEvent){appendChat(view.event);lastEvent=key;}
 }
-
-function Attack() {
-    $('.choose').fadeOut().hide();
-    var unProtect = $(userList).not(protectList).toArray();
-    var canAttack = $(unProtect).not([nickname.value]).toArray();
-    for (let index = 0; index < canAttack.length; index++) {
-        $('#player'+userList.indexOf(canAttack[index])).css("border-color","yellow");
-    }
-    attackFlag = 1;
-    passFlag = 0;
-    $('#btn_back').show();
+function renderPlayers(players){
+    document.querySelectorAll('.player').forEach((card,i)=>{
+        card.hidden=!players[i];
+        if(players[i])card.querySelector('.nickname').textContent=players[i].id;
+    });
+    const list=el('onlineList').contentDocument?.body;
+    if(list){list.replaceChildren();players.forEach(p=>{const d=document.createElement('div');d.textContent=p.id;list.appendChild(d);});styleFrame(list);}
 }
-
-function Pass() {
-    var canGive = $(userList).not([nickname.value]).toArray();
-    for (let index = 0; index < canGive.length; index++) {
-        $('#player'+userList.indexOf(canGive[index])).css("border-color","yellow");
-    }
-    $('.choose').fadeOut().hide();
-    passFlag = 1;
-    attackFlag = 0;
-    $('#btn_back').show();
+function styleFrame(body){body.style.cssText='background:#12121f;color:#e8d5b7;font:16px sans-serif;line-height:1.7;overflow-wrap:anywhere;padding:8px';}
+function appendChat(text){const body=el('chatbox').contentDocument?.body;if(!body)return;styleFrame(body);const row=document.createElement('div');row.textContent=text;body.appendChild(row);el('chatbox').contentWindow.scrollTo(0,body.scrollHeight);}
+function lobby(msg){
+    gameView=null;selection=null;pending=false;lastEvent='';
+    show('nickWrap',false);show('gameSelectWrap',false);show('contentWrap',true);
+    show('btn_start',msg.user.length>=6&&msg.user[0]===nickname);
+    el('my-role').textContent='等待分配角色';el('game-status').textContent='房間人數：'+msg.user.length+'/12（至少 6 人）';
+    el('decision-title').textContent='等待房主開始';el('decision-actions').replaceChildren();
+    document.querySelectorAll('.player').forEach(card=>{
+        card.classList.remove('eligible','selected');card.setAttribute('aria-disabled','true');
+        card.querySelectorAll('span').forEach(mark=>{mark.style.backgroundImage='none';mark.title='';});
+        card.querySelector('.card').src='./img/card-back.png';card.querySelector('.knife').src='./img/knife-back.png';
+    });
+    renderPlayers(msg.user.map(id=>({id})));if(msg.text)appendChat(decodeText(msg.text));
 }
-
-function Bear() {
-    bearFlag = 1;
-    if (skill1Used + skill2Used + skill3Used >= 3) {
-        $('.choose').fadeOut().hide();
-        GameOver(lastAttackID,nickname.value);
-    } else {
-        $('.choose').fadeOut().hide();
-        $('#expose').fadeIn().show();
-        $('#btn_back').fadeIn().show();
-    }
-}
-
-function back() {
-    choosen();
-    $('#btn_back').hide();
-    if (helpFlag == 1) {
-        helpFlag = 0;
-        $('#bearOrHelp').show();
-    }
-    else if (attackFlag == 1) {
-        attackFlag = 0;
-        $('#attackOrPass').show();
-    }
-    else if(passFlag == 1) {
-        passFlag = 0;
-        $('#attackOrPass').show();
-    }
-    else if (bearFlag == 1){
-        bearFlag = 0;
-        $('#expose').hide();
-        $('#bearOrHelp').fadeIn().show();
-    }
-}
-
-function Help() {
-    helpFlag = 1;
-    $('.choose').fadeOut(100).hide();
-    var msg = {
-        type: "help",
-        index: myIndex,
-        id: nickname.value,
-        date: Date.now()
-    };
-    ws.send(JSON.stringify(msg));
-    $('#btn_back').show();
-}
-
-function Inter() {
-    beenHelp = true;
-    $('.choose').fadeOut(100).hide();
-    if (skill1Used == 0) {
-        var msg = {
-            type: "inter",
-            index: myIndex,
-            id: nickname.value,
-            date: Date.now()
-        };
-        ws.send(JSON.stringify(msg));
-    }
-}
-
-function Not() {
-    $('.choose').fadeOut(100).hide();
-}
-
-function sendSkillMsg(beenClickID, exposeType, extra) {
-    var msg = {
-        type: "skill",
-        index: myIndex,
-        id: nickname.value,
-        to: beenClickID,
-        exposeType: exposeType,
-        date: Date.now()
-    };
-    if (extra) Object.assign(msg, extra);
-    ws.send(JSON.stringify(msg));
-}
-
-var clickHandlers = {
-    attack: function(beenClickID) {
-        var unProtect = $(userList).not(protectList).toArray();
-        var canAttack = $(unProtect).not([nickname.value]).toArray();
-        if (canAttack.indexOf(beenClickID) == -1) return;
-        attackFlag = 0;
-        choosen();
-        $('#btn_back').hide();
-        var msg = {
-            type: "attack",
-            index: myIndex,
-            attackCharacter: myCharacter,
-            id: nickname.value,
-            to: beenClickID,
-            date: Date.now()
-        };
-        ws.send(JSON.stringify(msg));
-    },
-    pass: function(beenClickID) {
-        if (nickname.value == beenClickID) return;
-        passFlag = 0;
-        choosen();
-        $('#btn_back').hide();
-        var msg = {
-            type: "knife",
-            index: myIndex,
-            toKnife: beenClickID,
-            text: "<b> " + nickname.value + "</b> 將匕首傳給 <b>" + beenClickID + "</b> 。",
-            id: '系統訊息',
-            date: Date.now()
-        };
-        ws.send(JSON.stringify(msg));
-    },
-    help: function(beenClickID) {
-        if (helpList.indexOf(beenClickID) == -1) return;
-        helpFlag = 0;
-        choosen();
-        $('#btn_back').hide();
-        var msg = {
-            type: "trueDamage",
-            index: myIndex,
-            id: nickname.value,
-            to: beenClickID,
-            date: Date.now()
-        };
-        ws.send(JSON.stringify(msg));
-    },
-    skill2: function(beenClickID) { // 刺客
-        if (nickname.value == beenClickID && protectList.indexOf(beenClickID) != -1) return;
-        skillFlag.skill2 = 0;
-        choosen();
-        sendSkillMsg(beenClickID, 2);
-    },
-    skill3: function(beenClickID) { // 看兩張
-        if (nickname.value == beenClickID || chooseOne == beenClickID) return;
-        chooseOne = beenClickID;
-        $('#player' + userList.indexOf(beenClickID)).css("border-color", "black");
-        chooseTwo++;
-        sendSkillMsg(beenClickID, 3);
-        if (chooseTwo == 2) {
-            skillFlag.skill3 = 0;
-            chooseTwo = 0;
-            chooseOne = "";
-            choosen();
-            $('#attackOrPass').fadeIn().show(1000);
-        }
-    },
-    skill5: function(beenClickID) { // 強制傷害
-        if (nickname.value == beenClickID && protectList.indexOf(beenClickID) != -1) return;
-        choosen();
-        skillFlag.skill5 = 0;
-        sendSkillMsg(beenClickID, 5);
-    },
-    skill6: function(beenClickID) { // 給盾牌
-        if (nickname.value == beenClickID && protectList.indexOf(beenClickID) != -1) return;
-        choosen();
-        skillFlag.skill6 = 0;
-        sendSkillMsg(beenClickID, 6);
-        $('#attackOrPass').fadeIn().show(1000);
-    },
-    skill8: function(beenClickID) { // 給法杖
-        if (nickname.value == beenClickID) return;
-        choosen();
-        skillFlag.skill8 = 0;
-        sendSkillMsg(beenClickID, 8);
-        $('#attackOrPass').fadeIn().show(1000);
-    },
-    skill9: function(beenClickID) { // 給摺扇
-        if (nickname.value == beenClickID) return;
-        choosen();
-        skillFlag.skill9 = 0;
-        sendSkillMsg(beenClickID, 9);
-        $('#attackOrPass').fadeIn().show(1000);
-    },
-    skill10: function(beenClickID) { // 給詛咒
-        if (nickname.value == beenClickID || skillFlag.skill10_BeenClicked.indexOf(beenClickID) != -1) return;
-        skillFlag.skill10_BeenClicked.push(beenClickID);
-        $('#player' + userList.indexOf(beenClickID)).css("border-color", "black");
-        skillFlag.skill10_BeenChoose++;
-        if (skillFlag.skill10_NeedChoose == skillFlag.skill10_BeenChoose) {
-            var msg = {
-                type: "skill",
-                index: myIndex,
-                id: nickname.value,
-                curseList: skillFlag.skill10_BeenClicked,
-                exposeType: 10,
-                date: Date.now()
-            };
-            ws.send(JSON.stringify(msg));
-            skillFlag.skill10_BeenChoose = 0;
-            skillFlag.skill10_BeenClicked = [];
-            choosen();
-            $('#attackOrPass').fadeIn().show(1000);
-        }
-    }
-};
-
-function playerbeenClick(playIndex) {
-    beenClickID = userList[playIndex.id[6]];
-    if (attackFlag == 1) clickHandlers.attack(beenClickID);
-    else if (passFlag == 1) clickHandlers.pass(beenClickID);
-    else if (helpFlag == 1) clickHandlers.help(beenClickID);
-    else if (skillFlag.skill2 == 1) clickHandlers.skill2(beenClickID);
-    else if (skillFlag.skill3 == 1) clickHandlers.skill3(beenClickID);
-    else if (skillFlag.skill5 == 1) clickHandlers.skill5(beenClickID);
-    else if (skillFlag.skill6 == 1) clickHandlers.skill6(beenClickID);
-    else if (skillFlag.skill8 == 1) clickHandlers.skill8(beenClickID);
-    else if (skillFlag.skill9 == 1) clickHandlers.skill9(beenClickID);
-    else if (skillFlag.skill10 == 1) clickHandlers.skill10(beenClickID);
-}
-
-
-
-function Send_Chat() {
-    if (document.getElementById("input_chat").value <1) {
-        return;
-    }
-    var msg = {
-        type: "message",
-        text: document.getElementById("input_chat").value,
-        id: document.getElementById("input_Nickname").value,
-        date: Date.now()
-    };
-    ws.send(JSON.stringify(msg));
-    document.getElementById("input_chat").value = '';
-}
-
-var frmNick = ('#setNick');
-var nickError = ('#nickError');
-
-
-function updateOnlineList(user){
-    var _onlineList = $("#onlineList").contents().find('body');
-    var _text = ""
-    myIndex = user.indexOf(nickname.value)
-    if (myIndex == -1) {
-        ws.close();
-    }
-    if (user.length >=6 && nickname.value!='' && myIndex == 0) {
-        $('#btn_start').fadeIn().show(1000);
-    }
-    for (let index = 0; index < 10; index++) {
-        $('#player'+index).hide();
-    }
-    for (let index = 0; index < user.length; index++) {
-        const element = user[index];
-        _text += "<br>" + element + "</br>";
-        $('#player'+index).show(1000);
-        $('#player'+index+'_nickname').text(element);
-    }
-    _onlineList.html(_text);
-}
-
-function GameOver(attackID,beenKilledID) {
-    var msg = {
-        type: "GameOver",
-        attackID: attackID,
-        beenKilledID: beenKilledID,
-        date: Date.now()
-    };
-    ws.send(JSON.stringify(msg));
-}
-
-
-
-function choosen() {
-    helpList = [];
-    for (let index = 0; index < 10; index++) {
-        $('#player'+index).css("border-color","black");
-    }
-}
-
-function knifeChange(newKnife) {
-    // haveKnife = newKnife;
-    for (let index = 0; index < 10; index++) {
-        $('#player'+index+'_knife').attr('src',"./img/knife-back.png") ;
-    }
-    $('#player'+userList.indexOf(newKnife)+'_knife').attr('src',"./img/knife.png") ;
-
-}
-//#region 音訊
-var timer; //重複執行
-var val; //倒數
-function progress() {
-    $("#soundCoolDown").show();
-    $( "#menu" ).menu( "option", "disabled", true )
-    progressbar = $( "#soundCoolDown" ),
-    progressbarValue = progressbar.find( ".ui-progressbar-value" );
-
-    console.log(progressbarValue);
-    $("#soundCoolDown").progressbar("value", val-=1);
-    if(val <= 0){
-        $("#soundCoolDown").fadeOut().hide(1000);
-        clearInterval(timer);
-        $( "#menu" ).menu( "option", "disabled", false )
-    }
-}
-function sound(soundIndex) {
-    val=10
-    progress();
-    var msg = {
-        type: "sound",
-        text: "",
-        id: document.getElementById("input_Nickname").value,
-        date: Date.now()
-    };
-    switch (soundIndex) {
-        case 1:
-            msg.text = "水啦"
-            break;
-        case 2:
-            msg.text = "爽啦"
-            break;
-        case 3:
-            msg.text = "然後，將匕首交給他"
-            break;
-        case 4:
-            msg.text = "I Got You Homie"
-            break;
-    
-        default:
-            break;
-    }
-    ws.send(JSON.stringify(msg));
-    $("#menu").fadeOut().hide(1000);
-    timer=setInterval(progress, 500);
-}
+function decodeText(text){const d=document.createElement('textarea');d.innerHTML=text;return d.value;}
+function Send_Chat(){const input=el('input_chat');if(input.value.trim()){send('message',{text:input.value});input.value='';}}
+function sound(index){send('sound',{text:['水啦','爽啦','然後，將匕首交給他','I Got You Homie'][index-1]});show('menu',false);}
+function playSound(name){const audio=new Audio('./sounds/'+name+'.wav');audio.volume=.2;audio.play().catch(()=>{});}
+function playerbeenClick(card){const i=Number(card.id.slice(6));if(gameView?.players[i])targetClick(gameView.players[i].id);}

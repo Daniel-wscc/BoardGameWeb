@@ -1,12 +1,8 @@
-const { broadcast } = require('../utils/broadcast');
-
-function handleBroadcastMessage(wss, ws, gameData, msg) {
-    // 只傳送客戶端需要的資料，避免洩漏完整 gameData（含隊伍陣容、洗牌結果）
-    var clientMsg = Object.assign({}, msg);
-    clientMsg.haveKnife = gameData.haveKnife;
-    clientMsg.userList = gameData.userList;
-    broadcast(wss, clientMsg, ws.gameType);
-    console.log("[handleBroadcastMessage] Received message:", msg.type);
-}
-
-module.exports = handleBroadcastMessage;
+const { broadcast, escapeHtml } = require('../utils/broadcast');
+module.exports = function(wss,ws,data,msg) {
+    if(!ws.id || !data.userList.includes(ws.id))return;
+    if(msg.type!=='message'&&msg.type!=='sound')return;
+    if(typeof msg.text!=='string'||!msg.text.trim()||msg.text.length>1000)return;
+    if(msg.type==='sound'&&!['水啦','爽啦','然後，將匕首交給他','I Got You Homie'].includes(msg.text))return;
+    broadcast(wss,{type:msg.type,text:msg.type==='sound'?msg.text:escapeHtml(msg.text),id:escapeHtml(ws.id),date:Date.now()},ws.gameType);
+};

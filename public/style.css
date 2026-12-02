@@ -851,41 +851,8 @@ div.listTitle {
 }
 
 
-/* =============================================================
-   RESPONSIVE — TABLET (max-width: 1200px)
-   Scale-down approach: shrink the entire fixed layout to fit
-   ============================================================= */
-@media screen and (max-width: 1200px) and (min-width: 1025px) {
-    body {
-        width: 100vw;
-        height: auto;
-        min-height: 100vh;
-        overflow-x: hidden;
-        overflow-y: auto;
-        transform-origin: top left;
-    }
-
-    /* Scale the entire content to fit viewport width */
-    .container {
-        transform: scale(calc(100vw / 1920));
-        transform-origin: top left;
-        width: 1920px;
-        height: 937px;
-    }
-
-    #nickWrap, #gameSelectWrap {
-        /* Login stays centered in real viewport */
-        position: fixed;
-        transform: translate(-50%, -50%);
-    }
-}
-
-
-/* =============================================================
-   RESPONSIVE — MOBILE (max-width: 1024px)
-   Complete restructure: vertical flow layout
-   ============================================================= */
-@media screen and (max-width: 1024px) {
+/* Shared flow layout for every viewport. */
+@media screen {
     body {
         width: 100%;
         height: auto;
@@ -1428,89 +1395,131 @@ div.listTitle {
 }
 
 
-/* =============================================================
-   LANDSCAPE MOBILE — prevent awkward layout in landscape
-   ============================================================= */
-@media screen and (max-width: 1024px) and (orientation: landscape) {
-    #players-container {
-        grid-template-columns: repeat(5, 1fr) !important;
-        gap: 4px;
-        padding: 4px;
-    }
-
-    .player {
-        min-height: 120px !important;
-    }
-
-    .playerPic {
-        width: 36px;
-        height: 37px;
-    }
-
-    .nickname {
-        font-size: 10px;
-        left: 40px;
-        top: 6px;
-    }
-
-    .card {
-        width: 40px;
-        height: 70px;
-        top: 6px;
-    }
-
-    .knife {
-        width: 14px;
-        height: 70px;
-        top: 24px;
-    }
-
-    .selection1, .selection2, .selection3 {
-        width: 16px;
-        height: 16px;
-    }
-    .selection1 { top: 46px; left: 4px; }
-    .selection2 { top: 46px; left: 24px; }
-    .selection3 { top: 46px; left: 44px; }
-
-    .item1, .item2, .item3, .item4, .item5, .item6 {
-        width: 16px;
-        height: 16px;
-    }
-    .item1 { top: 66px; left: 4px; }
-    .item2 { top: 66px; left: 24px; }
-    .item3 { top: 66px; left: 44px; }
-    .item4 { top: 86px; left: 4px; }
-    .item5 { top: 86px; left: 24px; }
-    .item6 { top: 86px; left: 44px; }
-
-    .iframe-chat {
-        height: 140px !important;
-    }
-
-    .onlineList {
-        height: 140px !important;
-    }
-
-    #btn_start {
-        height: 60px !important;
-    }
-
-    #tb_start {
-        height: 60px;
-        font-size: 30px;
-    }
-
-    .choose {
-        min-height: 180px !important;
-    }
-
-    .chooseLeft, .chooseRight {
-        height: 80px !important;
-    }
-
-    .attackOrPass {
-        font-size: 24px;
-        padding: 18px 0;
-    }
+/* Fluid player cards: names and portraits occupy separate grid cells. */
+.container { max-width: 1920px; margin-inline: auto; }
+#contentWrap { padding: 64px 12px 24px; }
+#players-container {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
+    gap: 16px;
+    padding: 16px;
+    margin: 0 0 16px;
+    border: 2px solid var(--border-ornate);
+    border-radius: 20px;
+    background: linear-gradient(135deg, var(--bg-panel), var(--bg-card));
 }
+#players-container .player {
+    display: grid;
+    grid-template-columns: repeat(3, 32px) minmax(16px, 1fr) 76px;
+    grid-template-rows: auto repeat(3, 32px);
+    gap: 10px;
+    padding: 14px;
+    min-width: 0;
+    min-height: 234px;
+    aspect-ratio: auto;
+    align-content: start;
+}
+#players-container .player > * {
+    position: static;
+    margin: 0;
+    max-width: 100%;
+}
+#players-container .playerPic {
+    grid-column: 1 / 3;
+    grid-row: 1;
+    width: 64px;
+    height: 64px;
+    object-fit: cover;
+}
+#players-container .nickname {
+    grid-column: 3 / -1;
+    grid-row: 1;
+    align-self: center;
+    display: block;
+    width: auto;
+    height: auto;
+    min-width: 0;
+    font-size: 16px;
+    line-height: 1.5;
+    text-align: left;
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+#players-container :is(.selection1, .selection2, .selection3,
+.item1, .item2, .item3, .item4, .item5, .item6) {
+    width: 32px;
+    height: 32px;
+    background-size: contain;
+    background-repeat: no-repeat;
+    background-position: center;
+}
+.selection1 { grid-area: 2 / 1; }
+.selection2 { grid-area: 2 / 2; }
+.selection3 { grid-area: 2 / 3; }
+.item1 { grid-area: 3 / 1; }
+.item2 { grid-area: 3 / 2; }
+.item3 { grid-area: 3 / 3; }
+.item4 { grid-area: 4 / 1; }
+.item5 { grid-area: 4 / 2; }
+.item6 { grid-area: 4 / 3; }
+#players-container .knife {
+    grid-area: 2 / 4 / 5 / 5;
+    justify-self: center;
+    width: 24px;
+    height: 116px;
+    object-fit: contain;
+}
+#players-container .card {
+    grid-area: 2 / 5 / 5 / 6;
+    width: 76px;
+    height: 116px;
+    object-fit: contain;
+}
+#btn_back { min-height: 44px; }
+.input-chat { min-height: 48px; }
+.input-chat #input_chat { font-size: 16px; min-width: 0; }
+#sound { width: 44px; height: 44px; padding: 8px; }
+#nickWrap, #gameSelectWrap { margin-top: max(24px, 10vh); }
+#input_Nickname { min-width: 0; }
+#contentWrap > .choose {
+    position: fixed !important;
+    max-height: calc(100dvh - 24px);
+    overflow-y: auto;
+}
+button:focus-visible, [role="button"]:focus-visible, input:focus-visible {
+    outline: 3px solid var(--gold-light);
+    outline-offset: 3px;
+}
+@media (min-width: 900px) {
+    #contentWrap > div:first-child {
+        display: grid;
+        grid-template-columns: minmax(240px, 1fr) minmax(0, 2fr);
+        gap: 16px;
+    }
+    #players-container { grid-column: 1 / -1; }
+    #help { width: 100% !important; margin: 0; }
+    #chatWrap .panel-body {
+        display: grid;
+        grid-template-columns: minmax(0, 2fr) minmax(160px, 1fr);
+        grid-template-rows: 40px 1fr;
+    }
+    .chatRoom { grid-row: 1 / 3; }
+    div.listTitle { margin-top: 0; }
+    .onlineList { height: 208px !important; }
+    #btn_start { max-width: 420px; }
+}
+@media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation: none !important; transition: none !important; }
+}
+/* Authoritative game decisions use normal flow and explicit hidden state. */
+[hidden] { display: none !important; }
+#game-controls { grid-column: 1 / -1; padding: 16px; border: 1px solid var(--border-ornate); border-radius: 12px; margin-bottom: 12px; background: var(--bg-panel); }
+#decision-title { font-size: 20px; margin: 8px 0; }
+#decision-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+#decision-actions button { min-height: 44px; padding: 8px 14px; color: var(--text-primary); background: var(--bg-card); border: 1px solid var(--gold); border-radius: 8px; }
+#decision-actions button:disabled { opacity: .45; cursor: not-allowed; }
+#decision-actions button[aria-pressed="true"] { background: var(--gold-dark); color: white; }
+#action-error { color: #ffaaa0; }
+#my-role { color: var(--gold-light); }
+#players-container .player.eligible { border-color: var(--gold-light) !important; }
+#players-container .player.selected { box-shadow: 0 0 0 3px var(--gold); }
+#players-container .player { position: relative !important; width: 100% !important; height: auto !important; top: auto !important; left: auto !important; }

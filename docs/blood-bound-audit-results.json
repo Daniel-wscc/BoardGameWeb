@@ -1,0 +1,296 @@
+{
+  "date": "2026-09-10T06:24:19.698Z",
+  "method": "Production authoritative engine and transport, deterministic scenarios; no duplicate game rules.",
+  "passed": 72,
+  "failed": 0,
+  "results": [
+    {
+      "name": "setup/6: balanced unique roles",
+      "pass": true
+    },
+    {
+      "name": "setup/7: balanced unique roles",
+      "pass": true
+    },
+    {
+      "name": "setup/8: balanced unique roles",
+      "pass": true
+    },
+    {
+      "name": "setup/9: balanced unique roles",
+      "pass": true
+    },
+    {
+      "name": "setup/10: balanced unique roles",
+      "pass": true
+    },
+    {
+      "name": "setup/11: balanced unique roles",
+      "pass": true
+    },
+    {
+      "name": "setup/12: balanced unique roles",
+      "pass": true
+    },
+    {
+      "name": "setup: host starts and locks game",
+      "pass": true
+    },
+    {
+      "name": "setup: below minimum rejected",
+      "pass": true
+    },
+    {
+      "name": "setup: above maximum rejected",
+      "pass": true
+    },
+    {
+      "name": "setup: nonhost cannot start",
+      "pass": true
+    },
+    {
+      "name": "setup: midgame start cannot reset",
+      "pass": true
+    },
+    {
+      "name": "setup: late join does not reset roster",
+      "pass": true
+    },
+    {
+      "name": "setup: duplicate socket cannot join twice",
+      "pass": true
+    },
+    {
+      "name": "pass: holder and all views follow recipient",
+      "pass": true
+    },
+    {
+      "name": "attack: nonholder and spoofed identity rejected",
+      "pass": true
+    },
+    {
+      "name": "attack: cannot attack self",
+      "pass": true
+    },
+    {
+      "name": "attack: third wound nonfatal and fourth captures",
+      "pass": true
+    },
+    {
+      "name": "attack: fourth wound can still be intercepted",
+      "pass": true
+    },
+    {
+      "name": "intervention: revealed rank cannot offer",
+      "pass": true
+    },
+    {
+      "name": "intervention: protected player can offer",
+      "pass": true
+    },
+    {
+      "name": "intervention: accept only one offered player, reveal rank",
+      "pass": true
+    },
+    {
+      "name": "intervention: rejected offers do not leak ability eligibility",
+      "pass": true
+    },
+    {
+      "name": "ability: rank can decline without applying effect",
+      "pass": true
+    },
+    {
+      "name": "elder: activation promotes highest rank",
+      "pass": true
+    },
+    {
+      "name": "elder: healed rank reactivation is idempotent",
+      "pass": true
+    },
+    {
+      "name": "assassin: two choices then dagger goes to victim",
+      "pass": true
+    },
+    {
+      "name": "assassin: protected target rejected",
+      "pass": true
+    },
+    {
+      "name": "skill damage: suppresses victim ability without banSkill packets",
+      "pass": true
+    },
+    {
+      "name": "harlequin: only viewer gets selected identities",
+      "pass": true
+    },
+    {
+      "name": "harlequin: duplicate targets rejected atomically",
+      "pass": true
+    },
+    {
+      "name": "ordinary skill: no target role in other views",
+      "pass": true
+    },
+    {
+      "name": "alchemist: damage targets protected player, not attacker",
+      "pass": true
+    },
+    {
+      "name": "alchemist: heal restores selected token and returns dagger",
+      "pass": true
+    },
+    {
+      "name": "alchemist: cannot heal uninjured slot",
+      "pass": true
+    },
+    {
+      "name": "alchemist: uninjured recipient does not deadlock",
+      "pass": true
+    },
+    {
+      "name": "mentalist: hidden rank forced without activation",
+      "pass": true
+    },
+    {
+      "name": "mentalist: revealed rank allows affiliation choice",
+      "pass": true
+    },
+    {
+      "name": "guardian: third wound removes own shields only",
+      "pass": true
+    },
+    {
+      "name": "guardian: optional self protection allowed",
+      "pass": true
+    },
+    {
+      "name": "guardian: cannot target protected player with normal attack",
+      "pass": true
+    },
+    {
+      "name": "berserker: protected attacker takes no forced damage",
+      "pass": true
+    },
+    {
+      "name": "berserker: rebound leaves dagger with berserker",
+      "pass": true
+    },
+    {
+      "name": "mage: both receive staffs; affiliation becomes unknown",
+      "pass": true
+    },
+    {
+      "name": "courtesan: fan prevents intervention request",
+      "pass": true
+    },
+    {
+      "name": "inquisitor/7: curse count and private true target",
+      "pass": true
+    },
+    {
+      "name": "inquisitor/9: curse count and private true target",
+      "pass": true
+    },
+    {
+      "name": "inquisitor/11: curse count and private true target",
+      "pass": true
+    },
+    {
+      "name": "inquisitor: all affiliation choices available",
+      "pass": true
+    },
+    {
+      "name": "inquisitor: three-wound target cannot be attacked",
+      "pass": true
+    },
+    {
+      "name": "inquisitor: captured independently wins",
+      "pass": true
+    },
+    {
+      "name": "inquisitor: true curse steals victorious leader win",
+      "pass": true
+    },
+    {
+      "name": "inquisitor: curse on nonleader does not steal win",
+      "pass": true
+    },
+    {
+      "name": "victory: enemy leader captured wins",
+      "pass": true
+    },
+    {
+      "name": "victory: nonleader captured loses",
+      "pass": true
+    },
+    {
+      "name": "victory: ally capture loses",
+      "pass": true
+    },
+    {
+      "name": "victory: skill capture uses skill source, not dead clan shortcut",
+      "pass": true
+    },
+    {
+      "name": "victory: all actions cease and all roles revealed",
+      "pass": true
+    },
+    {
+      "name": "security: replay cannot inflict second action",
+      "pass": true
+    },
+    {
+      "name": "security: prior match command cannot act in new match",
+      "pass": true
+    },
+    {
+      "name": "security: invalid token and unprompted skill rejected",
+      "pass": true
+    },
+    {
+      "name": "security: legacy GameOver/skill/expose routes cannot mutate",
+      "pass": true
+    },
+    {
+      "name": "security: private views exclude other channel",
+      "pass": true
+    },
+    {
+      "name": "setup: harlequin clue is opposite clan",
+      "pass": true
+    },
+    {
+      "name": "healing: actual heal permits rank ability on next attack",
+      "pass": true
+    },
+    {
+      "name": "alchemist: shield prevents damage but permits healing",
+      "pass": true
+    },
+    {
+      "name": "assassin: first wound of two can capture immediately",
+      "pass": true
+    },
+    {
+      "name": "assassin: can choose unprotected self without chaining skill",
+      "pass": true
+    },
+    {
+      "name": "UI contract: twelfth player is a distinct pass target",
+      "pass": true
+    },
+    {
+      "name": "inquisitor: curse recipients must be distinct and complete",
+      "pass": true
+    },
+    {
+      "name": "security: spoofed ability rank does not change real skill",
+      "pass": true
+    },
+    {
+      "name": "security: reveal snapshot never contains inactive player options",
+      "pass": true
+    }
+  ]
+}
