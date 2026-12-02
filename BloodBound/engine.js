@@ -50,7 +50,7 @@ function abilityTargets(s,p,ctx) {
         case 2: case 5: return vulnerable;
         case 3: return other;
         case 4: return ctx.intervened ? [ctx.originalTarget] : [];
-        case 6: { const g=s.guards.find(g=>g.owner===p.id); return wounds(p)<3 && (!g || g.targets.length<2) ? other : []; }
+        case 6: { const g=s.guards.find(g=>g.owner===p.id); return wounds(p)<3 && (!g || g.targets.length<2) ? other.filter(id=>!g?.targets.includes(id)) : []; }
         case 7: return vulnerable.includes(ctx.attacker)?[ctx.attacker]:[];
         case 8: return s.players.reduce((n,p)=>n+p.staffs,0)+(p.staffs?1:2)<=6 ? other : [];
         case 9: return s.players.reduce((n,p)=>n+p.fans,0)<4 ? other : [];
