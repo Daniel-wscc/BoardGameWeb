@@ -5,7 +5,9 @@
   "targets": {
     "build": {
       "command": "vite build",
-      "outputs": ["{projectRoot}/dist"],
+      "outputs": [
+        "{projectRoot}/dist"
+      ],
       "cache": false
     },
     "dev": {
@@ -24,33 +26,34 @@
     },
     "deploy": {
       "executor": "nx:run-commands",
+      "cache": false,
       "options": {
         "commands": [
-          "ssh -i %USERPROFILE%\\.ssh\\id_rsa -p 1998 wscc1031@100.106.55.4 \"mkdir -p /volume1/DEMO/board-game-test && cd /volume1/DEMO/board-game-test && if [ -f docker-compose.yml ]; then /usr/local/bin/docker-compose -p board-game-test down; fi\"",
+          "ssh -i %USERPROFILE%\\.ssh\\id_rsa -p 1998 wscc1031@100.106.55.4 \"mkdir -p /volume1/DEMO/board-game-test\"",
           "ssh -i %USERPROFILE%\\.ssh\\id_rsa -p 1998 wscc1031@100.106.55.4 \"find /volume1/DEMO/board-game-test -mindepth 1 -maxdepth 1 -exec rm -rf {} +\"",
           "tar --exclude='node_modules' --exclude='.git' --exclude='dist' -czf - . | ssh -i %USERPROFILE%\\.ssh\\id_rsa -p 1998 wscc1031@100.106.55.4 \"cd /volume1/DEMO/board-game-test && tar -xzf -\"",
           "ssh -i %USERPROFILE%\\.ssh\\id_rsa -p 1998 wscc1031@100.106.55.4 \"cd /volume1/DEMO/board-game-test && /usr/local/bin/docker-compose -p board-game-test build --no-cache --pull\"",
-          "ssh -i %USERPROFILE%\\.ssh\\id_rsa -p 1998 wscc1031@100.106.55.4 \"cd /volume1/DEMO/board-game-test && export PORT=3010 && /usr/local/bin/docker-compose -p board-game-test up -d\""
+          "ssh -i %USERPROFILE%\\.ssh\\id_rsa -p 1998 wscc1031@100.106.55.4 \"cd /volume1/DEMO/board-game-test && export PORT=3010 && /usr/local/bin/docker-compose -p board-game-test up -d --force-recreate\""
         ],
         "parallel": false
       },
       "configurations": {
         "development": {
           "commands": [
-            "ssh -i %USERPROFILE%\\.ssh\\id_rsa -p 1998 wscc1031@100.106.55.4 \"mkdir -p /volume1/DEMO/board-game-test && cd /volume1/DEMO/board-game-test && if [ -f docker-compose.yml ]; then /usr/local/bin/docker-compose -p board-game-test down; fi\"",
+            "ssh -i %USERPROFILE%\\.ssh\\id_rsa -p 1998 wscc1031@100.106.55.4 \"mkdir -p /volume1/DEMO/board-game-test\"",
             "ssh -i %USERPROFILE%\\.ssh\\id_rsa -p 1998 wscc1031@100.106.55.4 \"find /volume1/DEMO/board-game-test -mindepth 1 -maxdepth 1 -exec rm -rf {} +\"",
             "tar --exclude='node_modules' --exclude='.git' --exclude='dist' -czf - . | ssh -i %USERPROFILE%\\.ssh\\id_rsa -p 1998 wscc1031@100.106.55.4 \"cd /volume1/DEMO/board-game-test && tar -xzf -\"",
             "ssh -i %USERPROFILE%\\.ssh\\id_rsa -p 1998 wscc1031@100.106.55.4 \"cd /volume1/DEMO/board-game-test && /usr/local/bin/docker-compose -p board-game-test build --no-cache --pull\"",
-            "ssh -i %USERPROFILE%\\.ssh\\id_rsa -p 1998 wscc1031@100.106.55.4 \"cd /volume1/DEMO/board-game-test && export PORT=3010 && /usr/local/bin/docker-compose -p board-game-test up -d\""
+            "ssh -i %USERPROFILE%\\.ssh\\id_rsa -p 1998 wscc1031@100.106.55.4 \"cd /volume1/DEMO/board-game-test && export PORT=3010 && /usr/local/bin/docker-compose -p board-game-test up -d --force-recreate\""
           ]
         },
         "production": {
           "commands": [
-            "ssh -i %USERPROFILE%\\.ssh\\id_rsa -p 1998 wscc1031@100.106.55.4 \"mkdir -p /volume1/DEMO/board-game && cd /volume1/DEMO/board-game && if [ -f docker-compose.yml ]; then /usr/local/bin/docker-compose -p board-game down; fi\"",
+            "ssh -i %USERPROFILE%\\.ssh\\id_rsa -p 1998 wscc1031@100.106.55.4 \"mkdir -p /volume1/DEMO/board-game\"",
             "ssh -i %USERPROFILE%\\.ssh\\id_rsa -p 1998 wscc1031@100.106.55.4 \"find /volume1/DEMO/board-game -mindepth 1 -maxdepth 1 -exec rm -rf {} +\"",
             "tar --exclude='node_modules' --exclude='.git' --exclude='dist' -czf - . | ssh -i %USERPROFILE%\\.ssh\\id_rsa -p 1998 wscc1031@100.106.55.4 \"cd /volume1/DEMO/board-game && tar -xzf -\"",
             "ssh -i %USERPROFILE%\\.ssh\\id_rsa -p 1998 wscc1031@100.106.55.4 \"cd /volume1/DEMO/board-game && /usr/local/bin/docker-compose -p board-game build --no-cache --pull\"",
-            "ssh -i %USERPROFILE%\\.ssh\\id_rsa -p 1998 wscc1031@100.106.55.4 \"cd /volume1/DEMO/board-game && export PORT=3011 && /usr/local/bin/docker-compose -p board-game up -d\""
+            "ssh -i %USERPROFILE%\\.ssh\\id_rsa -p 1998 wscc1031@100.106.55.4 \"cd /volume1/DEMO/board-game && export PORT=3011 && /usr/local/bin/docker-compose -p board-game up -d --force-recreate\""
           ]
         }
       },
