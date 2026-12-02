@@ -1,17 +1,45 @@
 /* The browser renders server decisions; it never applies game rules locally. */
 const roleNames=['調查官','長老','刺客','弄臣','煉金術師','靈喻者','衛士','狂戰士','法師','舞妓'];
 const tokenNames={B:'藍色',R:'紅色',N:'未知'};
-let nickname='', gameView=null, selection=null, pending=false, lastEvent='';
+let nickname='', gameView=null, selection=null, pending=false, lastEvent='', roomUsers=null;
 const protocol=location.protocol==='https:'?'wss://':'ws://';
 const local=location.hostname==='localhost'||location.hostname==='127.0.0.1';
-const ws=new WebSocket(protocol+location.hostname+(local?':3000':''));
 const el=id=>document.getElementById(id);
 function show(id,visible){el(id).hidden=!visible;}
-function send(type,extra={}) {if(ws.readyState===1)ws.send(JSON.stringify({type,...extra}));}
+// --- connection: auto-reconnect and seat resume (the seat token lives only in this tab's sessionStorage) ---
+const SESSION_KEY='bgw.knife.session', RECONNECT_MAX=20;
+let ws=null, reconnectTimer=null, reconnectTries=0, noReconnect=false;
+function loadSession(){try{const s=JSON.parse(sessionStorage.getItem(SESSION_KEY));return s&&typeof s.id==='string'&&typeof s.token==='string'?s:null;}catch{return null;}}
+function saveSession(s){try{sessionStorage.setItem(SESSION_KEY,JSON.stringify(s));}catch{}}
+function clearSession(){try{sessionStorage.removeItem(SESSION_KEY);}catch{}}
+function connect(){
+    clearTimeout(reconnectTimer);
+    const sock=new WebSocket(protocol+location.hostname+(local?':3000':''));
+    ws=sock;
+    sock.onopen=()=>{
+        if(sock!==ws)return;
+        reconnectTries=0;
+        const session=loadSession();
+        if(session){nickname=session.id;el('nickError').textContent='正在恢復連線…';send('resume',{id:session.id,token:session.token});}
+    };
+    sock.onmessage=event=>{if(sock===ws)handleMessage(event);};
+    sock.onclose=()=>{if(sock===ws)handleClose();};
+}
+function scheduleReconnect(){
+    if(noReconnect)return;
+    if(++reconnectTries>RECONNECT_MAX){el('action-error').textContent='無法連線到伺服器，請檢查網路後重新整理頁面';return;}
+    el('action-error').textContent='連線中斷，正在重新連線…（'+reconnectTries+'）';
+    clearTimeout(reconnectTimer);reconnectTimer=setTimeout(connect,Math.min(1000*reconnectTries,5000));
+}
+document.addEventListener('visibilitychange',()=>{
+    // Phones close sockets in the background; come back immediately instead of waiting out the backoff.
+    if(document.visibilityState==='visible'&&!noReconnect&&(!ws||ws.readyState>1)){reconnectTries=0;connect();}
+});
+function send(type,extra={}) {if(ws&&ws.readyState===1)ws.send(JSON.stringify({type,...extra}));}
 function Set_Nickname(){
     const value=el('input_Nickname').value.trim();
     if(!value || /\s/.test(value)||value.replace(/[^\x00-\xff]/g,'OO').length>10){el('nickError').textContent='名字限 10 個英數字或 5 個中文字，不含空白';return;}
-    if(ws.readyState!==1){el('nickError').textContent='尚未連線，請稍後重試';return;}
+    if(!ws||ws.readyState!==1){el('nickError').textContent='尚未連線，請稍後重試';return;}
     nickname=value;show('nickWrap',false);show('gameSelectWrap',true);
 }
 function selectGame(type){
@@ -82,10 +110,11 @@ function renderState(view){
     const previous=gameView;
     gameView=view;selection=null;pending=false;
     show('nickWrap',false);show('gameSelectWrap',false);show('contentWrap',true);
-    show('btn_start',view.status==='ended'&&view.players[0].id===nickname);
+    show('btn_start',view.status==='ended'&&(roomUsers?roomUsers[0]:view.players[0].id)===nickname);
     el('my-role').textContent='你的角色：'+(view.role[1]==='0'?'獨立陣營':view.role[0]==='B'?'藍隊':'紅隊')+'・'+roleNames[Number(view.role[1])]+(view.trueCurse?'｜真詛咒：'+view.trueCurse:'');
-    el('game-status').textContent=view.status==='ended'?view.event:'持刀者：'+view.holder+'｜'+view.event;
-    renderPlayers(view.players);
+    statusBase=view.status==='ended'?view.event:'持刀者：'+view.holder+'｜'+view.event;
+    el('game-status').textContent=statusBase;
+    renderPlayers(view.players);applyAway(view.away);
     view.players.forEach((p,i)=>{
         const card=el('player'+i), known=p.role||(p.id===nickname?view.role:(Object.hasOwn(view.known,p.id)?view.known[p.id]:null));
         card.querySelector('.card').src='./img/'+(known|| (view.clue.id===p.id?'card-'+view.clue.team:'card-back'))+'.png';
@@ -104,18 +133,45 @@ function renderState(view){
     const key=view.gameId+':'+view.revision;
     if(key!==lastEvent){appendChat(view.event);lastEvent=key;}
 }
+// Players who dropped mid-match: shown as offline with the seconds they have left (server sends remaining ms).
+let statusBase='', awayUntil={}, awayTicker=null;
+function applyAway(away){
+    const now=Date.now();awayUntil={};
+    for(const [id,ms] of Object.entries(away||{}))awayUntil[id]=now+Number(ms);
+    paintAway();
+    if(Object.keys(awayUntil).length&&!awayTicker)awayTicker=setInterval(paintAway,1000);
+    else if(!Object.keys(awayUntil).length)clearAwayNotice();
+}
+function clearAwayNotice(){awayUntil={};if(awayTicker){clearInterval(awayTicker);awayTicker=null;}}
+function paintAway(){
+    gameView?.players.forEach((p,i)=>{const name=el('player'+i)?.querySelector('.nickname');if(name)name.textContent=p.id+(awayUntil[p.id]?'（離線）':'');});
+    if(!gameView)return;
+    const notice=Object.keys(awayUntil).map(id=>id+' 離線中，'+Math.max(0,Math.ceil((awayUntil[id]-Date.now())/1000))+' 秒內未回來'+(gameView.status==='ended'?'將移出房間':'將取消本局')).join('；');
+    el('game-status').textContent=statusBase+(notice?'｜'+notice:'');
+}
+function renderOnlineList(ids){
+    const list=el('onlineList').contentDocument?.body;
+    if(list){list.replaceChildren();ids.forEach(id=>{const d=document.createElement('div');d.textContent=id;list.appendChild(d);});styleFrame(list);}
+}
+function roster(msg){
+    // Someone joined or left while a finished match is on screen: update the list only, never the results.
+    roomUsers=msg.user.slice();
+    if(gameView?.status!=='ended'){lobby(msg);return;}
+    show('btn_start',roomUsers[0]===nickname);
+    renderOnlineList(roomUsers);
+    if(msg.text)appendChat(decodeText(msg.text));
+}
 function renderPlayers(players){
     document.querySelectorAll('.player').forEach((card,i)=>{
         card.hidden=!players[i];
         if(players[i])card.querySelector('.nickname').textContent=players[i].id;
     });
-    const list=el('onlineList').contentDocument?.body;
-    if(list){list.replaceChildren();players.forEach(p=>{const d=document.createElement('div');d.textContent=p.id;list.appendChild(d);});styleFrame(list);}
+    renderOnlineList(players.map(p=>p.id));
 }
 function styleFrame(body){body.style.cssText='background:#12121f;color:#e8d5b7;font:16px sans-serif;line-height:1.7;overflow-wrap:anywhere;padding:8px';}
 function appendChat(text){const body=el('chatbox').contentDocument?.body;if(!body)return;styleFrame(body);const row=document.createElement('div');row.textContent=text;body.appendChild(row);el('chatbox').contentWindow.scrollTo(0,body.scrollHeight);}
 function lobby(msg){
-    gameView=null;selection=null;pending=false;lastEvent='';
+    gameView=null;selection=null;pending=false;lastEvent='';roomUsers=msg.user.slice();clearAwayNotice();
     show('nickWrap',false);show('gameSelectWrap',false);show('contentWrap',true);
     show('btn_start',msg.user.length>=6&&msg.user[0]===nickname);
     el('my-role').textContent='等待分配角色';el('game-status').textContent='房間人數：'+msg.user.length+'/12（至少 6 人）';
