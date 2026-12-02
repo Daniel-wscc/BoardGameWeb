@@ -24,6 +24,15 @@ function create(names, roles = deal(names.length), first = names[Math.floor(Math
 }
 const player = (s,id) => s.players.find(p=>p.id===id);
 const protectedPlayer = (s,id) => s.guards.some(g=>g.targets.includes(id));
+// Who may be asked to intervene in the current attack: rank still in the supply, not the target, not the attacker.
+const interveners = (s,ctx=s.phase) => s.players.filter(p=>!p.tokens[0] && p.id!==ctx.actor && p.id!==ctx.attacker).map(p=>p.id);
+const responded = (ctx,id) => ctx.offers.includes(id) || (ctx.declined||[]).includes(id);
+// Public answer of each possible intervener while the defender is waiting: pending / declined / offered.
+function interventionView(s) {
+    const ctx=s.phase;
+    if(s.status!=='playing' || ctx.type!=='defend' || !ctx.help) return null;
+    return interveners(s).map(id=>({id,status:ctx.offers.includes(id)?'offered':(ctx.declined||[]).includes(id)?'declined':'pending'}));
+}
 const leader = (s,team) => {
     const members=s.players.filter(p=>clan(p)===team).sort((a,b)=>rank(a)-rank(b));
     return members.some(p=>p.quill) ? members.at(-1) : members[0];
@@ -92,12 +101,12 @@ function legal(s,id) {
     const p=player(s,id), ctx=s.phase;
     if(!p || s.status!=='playing')return [];
     const action=(type,extra={})=>({action:type,...extra});
-    if(ctx.type==='defend' && ctx.help && !p.tokens[0] && id!==ctx.actor && id!==ctx.attacker && !ctx.offers.includes(id)) return [action('intervene')];
+    if(ctx.type==='defend' && ctx.help && !p.tokens[0] && id!==ctx.actor && id!==ctx.attacker && !responded(ctx,id)) return [action('intervene'),action('skip')];
     if(ctx.actor!==id)return [];
     switch(ctx.type) {
         case 'turn': return [action('pass',{targets:s.players.filter(q=>q.id!==id).map(q=>q.id)}),
             action('attack',{targets:s.players.filter(q=>q.id!==id&&!protectedPlayer(s,q.id)&&!(rank(p)===0&&wounds(q)===3)).map(q=>q.id)})];
-        case 'defend': return [action('bear'),...(!ctx.help&&!p.fans?[action('help')]:[]),...(ctx.offers.length?[action('accept',{targets:ctx.offers.slice()})]:[])];
+        case 'defend': return [action('bear'),...(!ctx.help&&!p.fans&&interveners(s).length?[action('help')]:[]),...(ctx.offers.length?[action('accept',{targets:ctx.offers.slice()})]:[])];
         case 'reveal': return [action('reveal',{options:revealOptions(p,ctx.forceRank)})];
         case 'ability': {
             const targets=abilityTargets(s,p,ctx);
@@ -150,11 +159,16 @@ function act(s,id,msg) {
         case 'pass': finish(s,msg.target);s.event=id+' 將匕首交給 '+msg.target;break;
         case 'attack':
             s.event=id+' 攻擊 '+msg.target;
-            s.phase={type:'defend',actor:msg.target,attacker:id,help:false,offers:[]};
+            s.phase={type:'defend',actor:msg.target,attacker:id,help:false,offers:[],declined:[]};
             if(player(s,msg.target).fans)normalWound(s,msg.target,false);
             break;
         case 'help': ctx.help=true;s.event=id+' 請求干涉';break;
         case 'intervene':ctx.offers.push(id);s.event=id+' 提出干涉';break;
+        case 'skip':
+            (ctx.declined??=[]).push(id);s.event=id+' 不干涉';
+            // Everyone answered and nobody offered: nothing left to wait for, the target bears the wound.
+            if(!ctx.offers.length && interveners(s,ctx).every(q=>responded(ctx,q))){s.event+='；無人干涉，'+ctx.actor+' 自行承受';normalWound(s,ctx.actor,false);}
+            break;
         case 'accept':normalWound(s,msg.target,true);break;
         case 'bear':normalWound(s,id,false);break;
         case 'reveal':
@@ -182,13 +196,13 @@ function viewFor(s,id) {
     return {type:'knifeState',gameId:s.gameId,revision:s.revision,status:s.status,holder:s.holder,phase:{type:s.phase.type,actor:s.phase.actor},
         event:s.event,result:s.result,actions:legal(s,id),role:self.role,clue:{id:neighbor.id,team:clue},known:{...self.known},
         trueCurse:s.curses?.owner===id || s.status==='ended' ? s.curses?.trueTarget : undefined,
-        players:publicPlayers(s)};
+        intervention:interventionView(s),players:publicPlayers(s)};
 }
 // Spectators see exactly the public table: no role, clue, Harlequin knowledge or actions; roles and the true curse only once the match has ended.
 function spectate(s) {
     return {type:'knifeState',spectator:true,gameId:s.gameId,revision:s.revision,status:s.status,holder:s.holder,phase:{type:s.phase.type,actor:s.phase.actor},
         event:s.event,result:s.result,actions:[],role:null,clue:null,known:{},
         trueCurse:s.status==='ended' ? s.curses?.trueTarget : undefined,
-        players:publicPlayers(s)};
+        intervention:interventionView(s),players:publicPlayers(s)};
 }
-module.exports={create,deal,act,viewFor,spectate,legal,leader,wounds,protectedPlayer};
+module.exports={create,deal,act,viewFor,spectate,interveners,interventionView,legal,leader,wounds,protectedPlayer};

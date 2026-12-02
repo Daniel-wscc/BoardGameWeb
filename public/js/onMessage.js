@@ -2,6 +2,7 @@ function handleMessage(event){
     let msg;try{msg=JSON.parse(event.data);}catch{return;}
     if(msg.type==='session'){saveSession({id:msg.id,token:msg.token,spectator:!!msg.spectator});return;}
     if(msg.type==='knifeState'){roomUsers=null;el('action-error').textContent='';renderState(msg);return;}
+    if(msg.type==='timerSettings'){applyTimer(msg.timer);return;}
     if(msg.type==='roster'){roster(msg);return;}
     if(msg.type==='welcome'||msg.type==='disconnect'){lobby(msg);return;}
     if(msg.type==='resumeFailed'){

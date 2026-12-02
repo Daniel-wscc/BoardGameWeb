@@ -41,6 +41,12 @@
 	                <section id="game-controls" aria-label="遊戲操作">
                     <p id="my-role"></p><p id="game-status" role="status"></p>
                     <p id="action-error" role="alert"></p>
+                    <div id="timer-settings" hidden>
+                        <label><input type="checkbox" id="timer-enabled"> 回合計時</label>
+                        <label>一般 <input type="number" id="timer-main" min="10" max="600" style="width:4em"> 秒</label>
+                        <label>揭露／治療／干涉 <input type="number" id="timer-short" min="10" max="300" style="width:4em"> 秒</label>
+                        <button type="button" onclick="applyTimerSettings()">套用（房主）</button>
+                    </div>
                     <h2 id="decision-title">等待玩家加入</h2>
                     <div id="decision-actions"></div>
                 </section>

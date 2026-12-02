@@ -6,6 +6,7 @@ const handlers = {
     sound: require('./MessageType/BroadcastHandler'),
     startGame: knife.start,
     knifeAction: knife.action,
+    setTimer: knife.setTimer,
     dice_login: require('./DiceTown/diceLoginHandler'),
     dice_startGame: require('./DiceTown/startDiceGameHandler'),
     dice_keepDice: require('./DiceTown/keepDiceHandler'),

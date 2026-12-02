@@ -89,7 +89,7 @@ function renderActions(){
     el('decision-title').textContent=gameView.actions.length?titles[gameView.phase.type]:'等待 '+(gameView.phase.actor||'')+' 操作';
     if(gameView.actions.some(a=>a.action==='intervene'))el('decision-title').textContent='是否替對方承受傷害？';
     if(gameView.status==='ended')el('decision-title').textContent=gameView.event;
-    const labels={pass:'跳過並傳刀',attack:'攻擊',bear:'自行承受',help:'請求干涉',intervene:'提出干涉',accept:'接受干涉',decline:'不使用能力',ability:'使用能力'};
+    const labels={pass:'跳過並傳刀',attack:'攻擊',bear:'自行承受',help:'請求干涉',intervene:'提出干涉',skip:'不干涉',accept:'接受干涉',decline:'不使用能力',ability:'使用能力'};
     gameView.actions.forEach(a=>{
         if(a.action==='reveal'){
             a.options.forEach(o=>button(o.slot===0?'揭露等級 '+roleNames[Number(gameView.role[1])]:'揭露'+tokenNames[o.token]+'陣營（'+o.slot+'）',()=>submitAction('reveal',o)));return;
@@ -104,6 +104,13 @@ function renderActions(){
         });
         if(a.targets&&!a.targets.length)b.disabled=true;
     });
+    if(gameView.intervention){
+        // Everyone can see who has answered the call for help.
+        const names={pending:'等待中',declined:'不干涉',offered:'提出干涉'};
+        const line=document.createElement('p');line.id='intervention-status';
+        line.textContent='干涉回應：'+gameView.intervention.map(x=>x.id+' '+names[x.status]).join('、');
+        box.appendChild(line);
+    }
 }
 function renderState(view){
     // Clear all local choices when an authoritative state arrives, including errors.
@@ -115,7 +122,7 @@ function renderState(view){
     else el('my-role').textContent='你的角色：'+(view.role[1]==='0'?'獨立陣營':view.role[0]==='B'?'藍隊':'紅隊')+'・'+roleNames[Number(view.role[1])]+(view.trueCurse?'｜真詛咒：'+view.trueCurse:'');
     statusBase=view.status==='ended'?view.event:'持刀者：'+view.holder+'｜'+view.event;
     el('game-status').textContent=statusBase;
-    renderPlayers(view.players,view.spectators);applyAway(view.away);
+    hostId=view.host;renderPlayers(view.players,view.spectators);applyTimer(view.timer);applyAway(view.away);
     view.players.forEach((p,i)=>{
         const card=el('player'+i), known=p.role||(p.id===nickname?view.role:(Object.hasOwn(view.known,p.id)?view.known[p.id]:null));
         card.querySelector('.card').src='./img/'+(known|| (view.clue&&view.clue.id===p.id?'card-'+view.clue.team:'card-back'))+'.png';
@@ -142,20 +149,45 @@ function renderState(view){
     if(key!==lastEvent){appendChat(view.event);lastEvent=key;}
 }
 // Players who dropped mid-match: shown as offline with the seconds they have left (server sends remaining ms).
-let statusBase='', awayUntil={}, awayTicker=null;
+// The turn clock and idle marks ride on the same once-a-second repaint.
+let statusBase='', awayUntil={}, awayTicker=null, hostId=null, timerCfg=null, clockInfo=null, idleIds=[];
 function applyAway(away){
     const now=Date.now();awayUntil={};
     for(const [id,ms] of Object.entries(away||{}))awayUntil[id]=now+Number(ms);
-    paintAway();
-    if(Object.keys(awayUntil).length&&!awayTicker)awayTicker=setInterval(paintAway,1000);
-    else if(!Object.keys(awayUntil).length)clearAwayNotice();
+    refreshTicker();paintAway();
 }
-function clearAwayNotice(){awayUntil={};if(awayTicker){clearInterval(awayTicker);awayTicker=null;}}
+function applyTimer(timer){
+    if(!timer)return;
+    const now=Date.now();
+    clockInfo=timer.clock?{actor:timer.clock.actor,until:now+Number(timer.clock.remainingMs),paused:!!timer.clock.paused}:null;
+    idleIds=timer.idle||[];
+    setTimerCfg(timer);
+}
+function setTimerCfg(timer){
+    timerCfg={enabled:!!timer.enabled,main:timer.main,short:timer.short};
+    const panel=el('timer-settings');
+    if(panel){
+        panel.hidden=hostId!==nickname;
+        const fill=(id,fn)=>{const input=el(id);if(input&&document.activeElement!==input)fn(input);};
+        fill('timer-enabled',i=>{i.checked=timerCfg.enabled;});fill('timer-main',i=>{i.value=timerCfg.main;});fill('timer-short',i=>{i.value=timerCfg.short;});
+    }
+}
+function applyTimerSettings(){
+    send('setTimer',{enabled:el('timer-enabled').checked,main:Number(el('timer-main').value),short:Number(el('timer-short').value)});
+}
+function refreshTicker(){
+    const needed=Object.keys(awayUntil).length>0||!!clockInfo;
+    if(needed&&!awayTicker)awayTicker=setInterval(paintAway,1000);
+    else if(!needed&&awayTicker){clearInterval(awayTicker);awayTicker=null;}
+}
+function clearAwayNotice(){awayUntil={};clockInfo=null;idleIds=[];refreshTicker();}
 function paintAway(){
-    gameView?.players.forEach((p,i)=>{const name=el('player'+i)?.querySelector('.nickname');if(name)name.textContent=p.id+(awayUntil[p.id]?'（離線）':'');});
+    gameView?.players.forEach((p,i)=>{const name=el('player'+i)?.querySelector('.nickname');if(name)name.textContent=p.id+(awayUntil[p.id]?'（離線）':idleIds.includes(p.id)?'（閒置）':'');});
     if(!gameView)return;
     const notice=Object.keys(awayUntil).map(id=>id+' 離線中，'+Math.max(0,Math.ceil((awayUntil[id]-Date.now())/1000))+' 秒內未回來'+(gameView.status==='ended'?'將移出房間':'將取消本局')).join('；');
-    el('game-status').textContent=statusBase+(notice?'｜'+notice:'');
+    let clock='';
+    if(gameView.status==='playing'&&clockInfo)clock=clockInfo.paused?clockInfo.actor+' 離線，計時暫停':clockInfo.actor+' 剩 '+Math.max(0,Math.ceil((clockInfo.until-Date.now())/1000))+' 秒';
+    el('game-status').textContent=statusBase+(notice?'｜'+notice:'')+(clock?'｜'+clock:'');
 }
 function renderOnlineList(ids){
     const list=el('onlineList').contentDocument?.body;
@@ -165,7 +197,7 @@ function roster(msg){
     // Someone joined or left while a finished match is on screen: update the list only, never the results.
     roomUsers=msg.user.slice();
     if(gameView?.status!=='ended'){lobby(msg);return;}
-    show('btn_start',roomUsers[0]===nickname);
+    hostId=roomUsers[0];show('btn_start',hostId===nickname);if(timerCfg)setTimerCfg(timerCfg);
     renderOnlineList(roomUsers);
     if(msg.text)appendChat(decodeText(msg.text));
 }
@@ -179,7 +211,7 @@ function renderPlayers(players,watchers=[]){
 function styleFrame(body){body.style.cssText='background:#12121f;color:#e8d5b7;font:16px sans-serif;line-height:1.7;overflow-wrap:anywhere;padding:8px';}
 function appendChat(text){const body=el('chatbox').contentDocument?.body;if(!body)return;styleFrame(body);const row=document.createElement('div');row.textContent=text;body.appendChild(row);el('chatbox').contentWindow.scrollTo(0,body.scrollHeight);}
 function lobby(msg){
-    gameView=null;selection=null;pending=false;lastEvent='';roomUsers=msg.user.slice();clearAwayNotice();
+    gameView=null;selection=null;pending=false;lastEvent='';roomUsers=msg.user.slice();hostId=msg.user[0];clearAwayNotice();if(timerCfg)setTimerCfg(timerCfg);
     show('nickWrap',false);show('gameSelectWrap',false);show('contentWrap',true);
     show('btn_start',msg.user.length>=6&&msg.user[0]===nickname);
     el('my-role').textContent='等待分配角色';el('game-status').textContent='房間人數：'+msg.user.length+'/12（至少 6 人）';

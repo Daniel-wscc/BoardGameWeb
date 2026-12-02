@@ -1,6 +1,7 @@
 const { broadcast, escapeHtml } = require('../utils/broadcast');
 const presence = require('../BloodBound/presence');
 const transport = require('../BloodBound/transport');
+const turnTimer = require('../BloodBound/turnTimer');
 module.exports = function(wss,ws,data,msg) {
     if(ws.id || ws.gameType)return ws.send(JSON.stringify({type:'actionError',text:'此連線已加入房間'}));
     if(msg.gameType && msg.gameType!=='knife')return;
@@ -13,6 +14,7 @@ module.exports = function(wss,ws,data,msg) {
         if(spectators.length>=transport.MAX_SPECTATORS)return ws.send(JSON.stringify({type:'loginError',text:'觀戰人數已滿'}));
         spectators.push(msg.id);ws.id=msg.id;ws.gameType='knife';
         ws.send(JSON.stringify({type:'session',id:msg.id,token:presence.issue(data,msg.id),spectator:true}));
+        ws.send(JSON.stringify({type:'timerSettings',timer:turnTimer.view(data)}));
         transport.publish(wss,data);
         return;
     }
@@ -24,6 +26,7 @@ module.exports = function(wss,ws,data,msg) {
     data.userList.push(msg.id);ws.id=msg.id;ws.gameType='knife';
     // Private seat token for reconnecting; never broadcast.
     ws.send(JSON.stringify({type:'session',id:msg.id,token:presence.issue(data,msg.id)}));
+    ws.send(JSON.stringify({type:'timerSettings',timer:turnTimer.view(data)}));
     broadcast(wss,{type:waiting?'roster':'welcome',user:data.userList,gameState:data.gameState,text:escapeHtml(ws.id)+(waiting?' 加入房間，等待房主開始下一局':' 加入房間'),id:'系統訊息',date:Date.now()},'knife');
     if(waiting&&data.knife)ws.send(JSON.stringify(transport.spectatorViewOf(data)));
 };
