@@ -169,6 +169,12 @@ function act(s,id,msg) {
     }
     s.revision++;
 }
+// Everything every seat may see; shared by player and spectator views so neither can drift into leaking.
+function publicPlayers(s) {
+    return s.players.map(p=>({id:p.id,tokens:p.tokens.slice(),staff:!!p.staffs,fan:!!p.fans,quill:p.quill,
+        shields:s.guards.filter(g=>g.targets.includes(p.id)).map(g=>g.color),sword:s.guards.find(g=>g.owner===p.id)?.color,
+        cursed:!!s.curses?.targets.includes(p.id),...(s.status==='ended'?{role:p.role}:{})}));
+}
 function viewFor(s,id) {
     const self=player(s,id), index=s.players.indexOf(self), neighbor=s.players[(index+1)%s.players.length];
     if(!self)throw Error('玩家不在此局');
@@ -176,8 +182,13 @@ function viewFor(s,id) {
     return {type:'knifeState',gameId:s.gameId,revision:s.revision,status:s.status,holder:s.holder,phase:{type:s.phase.type,actor:s.phase.actor},
         event:s.event,result:s.result,actions:legal(s,id),role:self.role,clue:{id:neighbor.id,team:clue},known:{...self.known},
         trueCurse:s.curses?.owner===id || s.status==='ended' ? s.curses?.trueTarget : undefined,
-        players:s.players.map(p=>({id:p.id,tokens:p.tokens.slice(),staff:!!p.staffs,fan:!!p.fans,quill:p.quill,
-            shields:s.guards.filter(g=>g.targets.includes(p.id)).map(g=>g.color),sword:s.guards.find(g=>g.owner===p.id)?.color,
-            cursed:!!s.curses?.targets.includes(p.id),...(s.status==='ended'?{role:p.role}:{})}))};
+        players:publicPlayers(s)};
 }
-module.exports={create,deal,act,viewFor,legal,leader,wounds,protectedPlayer};
+// Spectators see exactly the public table: no role, clue, Harlequin knowledge or actions; roles and the true curse only once the match has ended.
+function spectate(s) {
+    return {type:'knifeState',spectator:true,gameId:s.gameId,revision:s.revision,status:s.status,holder:s.holder,phase:{type:s.phase.type,actor:s.phase.actor},
+        event:s.event,result:s.result,actions:[],role:null,clue:null,known:{},
+        trueCurse:s.status==='ended' ? s.curses?.trueTarget : undefined,
+        players:publicPlayers(s)};
+}
+module.exports={create,deal,act,viewFor,spectate,legal,leader,wounds,protectedPlayer};

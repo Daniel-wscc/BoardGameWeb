@@ -1,12 +1,14 @@
 function handleMessage(event){
     let msg;try{msg=JSON.parse(event.data);}catch{return;}
-    if(msg.type==='session'){saveSession({id:msg.id,token:msg.token});return;}
+    if(msg.type==='session'){saveSession({id:msg.id,token:msg.token,spectator:!!msg.spectator});return;}
     if(msg.type==='knifeState'){roomUsers=null;el('action-error').textContent='';renderState(msg);return;}
     if(msg.type==='roster'){roster(msg);return;}
     if(msg.type==='welcome'||msg.type==='disconnect'){lobby(msg);return;}
     if(msg.type==='resumeFailed'){
         // The seat is gone (match cancelled or grace period over) or the token is not valid: back to joining normally.
-        clearSession();gameView=null;pending=false;
+        const previous=loadSession();clearSession();gameView=null;pending=false;
+        // A watcher holds no seat, so a dropped watcher just joins again under the same name.
+        if(previous?.spectator){nickname=previous.id;send('login',{id:previous.id,gameType:'knife'});return;}
         show('contentWrap',false);show('gameSelectWrap',false);show('nickWrap',true);
         el('nickError').textContent=msg.text||'無法恢復連線，請重新加入房間';return;
     }

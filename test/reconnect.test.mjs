@@ -4,6 +4,7 @@ import {createRequire} from 'node:module';
 const require=createRequire(import.meta.url);
 const WebSocket=require('ws');
 const {createGameServer}=require('../Server');
+const transport=require('../BloodBound/transport');
 
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 async function until(predicate,ms=3000){const end=Date.now()+ms;while(!predicate()){if(Date.now()>end)throw Error('timeout waiting for condition');await sleep(5);}}
@@ -138,7 +139,8 @@ describe('Blood Bound reconnect, heartbeat and result-screen protection',functio
         await until(()=>newcomer.inbox.some(m=>m.type==='actionError'));
         // host starts the next match: everyone, newcomer included, gets a fresh seat
         players[0].send(JSON.stringify({type:'startGame'}));
-        await until(()=>newcomer.view&&players.every(p=>p.view.status==='playing'));
+        assert.equal(newcomer.view.spectator,true);assert.equal(newcomer.view.status,'ended');
+        await until(()=>newcomer.view.status==='playing'&&players.every(p=>p.view.status==='playing'));
         assert.equal(newcomer.view.players.length,8);
     });
 
@@ -152,5 +154,109 @@ describe('Blood Bound reconnect, heartbeat and result-screen protection',functio
         assert.equal(app.games.get('knife').gameState,2);
         assert.ok(players.slice(0,6).every(p=>p.view.status==='playing'||p.view.status==='ended'));
         assert.ok(players.slice(0,6).every(p=>!has(p,'disconnect')));
+    });
+
+    describe('spectators',function(){
+        const join=async(name)=>{const w=await app.connect();w.send(JSON.stringify({type:'login',id:name,gameType:'knife'}));await until(()=>w.session&&w.view);return w;};
+        const finish=(players)=>{const data=app.games.get('knife');data.knife.status='ended';data.knife.phase={type:'ended',actor:null};data.knife.result={winner:'B',captured:'P1',source:'P0',winners:['P0']};transport.publish(app.wss,data);return data;};
+
+        it('a player joining mid-match watches the public table and gets no seat',async()=>{
+            app=await boot({});const players=await started(app);
+            const watcher=await join('Fan');
+            assert.equal(watcher.session.spectator,true);
+            assert.equal(watcher.view.spectator,true);assert.equal(watcher.view.players.length,6);
+            const data=app.games.get('knife');
+            assert.equal(data.userList.length,6);assert.deepEqual(data.spectators,['Fan']);
+            await until(()=>players.every(p=>p.view.spectators?.includes('Fan')));
+            assert.ok(players.every(p=>p.view.players.length===6&&p.view.players.every(q=>q.id!=='Fan')));
+            assert.equal(data.gameState,1);assert.ok(!players.some(p=>has(p,'disconnect')));
+        });
+
+        it('spectator views leak nothing private and cannot act',async()=>{
+            app=await boot({});const players=await started(app);
+            const watcher=await join('Fan');
+            const view=watcher.view,text=JSON.stringify(view);
+            assert.equal(view.role,null);assert.equal(view.clue,null);assert.deepEqual(view.known,{});assert.deepEqual(view.actions,[]);assert.equal(view.trueCurse,undefined);
+            assert.ok(view.players.every(p=>!('role' in p)));
+            const data=app.games.get('knife');
+            for(const p of data.knife.players)assert.ok(!text.includes('"'+p.role+'"'),'role string leaked');
+            const rev=data.knife.revision,holder=data.knife.holder,before=JSON.stringify(data.knife);
+            const actor=data.knife.phase.actor;
+            for(const msg of [{type:'knifeAction',gameId:view.gameId,revision:view.revision,action:'pass',target:'P1'},{type:'knifeAction',gameId:view.gameId,revision:view.revision,action:'attack',target:'P1',id:actor},{type:'startGame'},{type:'message',text:'hi'},{type:'sound',text:'水啦'}])watcher.send(JSON.stringify(msg));
+            await sleep(100);
+            assert.equal(JSON.stringify(data.knife),before);assert.equal(data.knife.revision,rev);
+            assert.ok(players.every(p=>!p.inbox.some(m=>m.type==='message')));
+            assert.equal(data.knife.holder,holder);
+        });
+
+        it('a spectator leaving never triggers grace or cancel; players keep playing',async()=>{
+            app=await boot({graceMs:100});const players=await started(app);
+            const watcher=await join('Fan');
+            await until(()=>players[0].view.spectators.includes('Fan'));
+            watcher.terminate();
+            await until(()=>players[0].view.spectators.length===0);
+            await sleep(250);
+            const data=app.games.get('knife');
+            assert.deepEqual(Object.keys(data.away),[]);assert.equal(data.gameState,1);
+            assert.ok(players.every(p=>!has(p,'disconnect')&&p.view.status==='playing'));
+            assert.ok(!data.tokens.Fan);
+        });
+
+        it('a spectator can resume after a dropped connection and is replaced by newer ones',async()=>{
+            app=await boot({});const players=await started(app);
+            const watcher=await join('Fan'),{token}=watcher.session;
+            const again=await app.connect();again.send(JSON.stringify({type:'resume',id:'Fan',token}));
+            await until(()=>again.view?.spectator);
+            await until(()=>has(watcher,'replaced'));
+            assert.deepEqual(app.games.get('knife').spectators,['Fan']);
+            const thief=await app.connect();thief.send(JSON.stringify({type:'resume',id:'Fan',token:'y'.repeat(32)}));
+            await until(()=>has(thief,'resumeFailed'));
+        });
+
+        it('spectators are named uniquely and capped',async()=>{
+            app=await boot({});await started(app);
+            await join('Fan');
+            const dup=await app.connect();dup.send(JSON.stringify({type:'login',id:'Fan',gameType:'knife'}));await until(()=>has(dup,'duplicateName'));
+            const dup2=await app.connect();dup2.send(JSON.stringify({type:'login',id:'P2',gameType:'knife'}));await until(()=>has(dup2,'duplicateName'));
+            for(let i=1;i<20;i++)await join('S'+i);
+            const over=await app.connect();over.send(JSON.stringify({type:'login',id:'Over',gameType:'knife'}));await until(()=>has(over,'loginError'));
+        });
+
+        it('when the match ends spectators are announced and take seats in the next match',async()=>{
+            app=await boot({});const players=await started(app);
+            const a=await join('Fan'),b=await join('Fox');
+            const data=finish(players);
+            await until(()=>players[0].inbox.some(m=>m.type==='roster'&&m.user.includes('Fan')&&m.user.includes('Fox')));
+            assert.deepEqual(data.spectators,[]);assert.deepEqual(data.userList.slice(6),['Fan','Fox']);
+            const note=players[0].inbox.find(m=>m.type==='roster');assert.match(note.text,/Fan/);
+            // still watching the result, now as roster members; the finished match is undisturbed
+            await until(()=>a.view.status==='ended'&&b.view.status==='ended');
+            assert.equal(a.view.spectator,true);
+            players[0].send(JSON.stringify({type:'startGame'}));
+            await until(()=>a.view.status==='playing'&&b.view.status==='playing'&&players.every(p=>p.view.status==='playing'));
+            assert.equal(a.view.spectator,undefined);assert.equal(a.view.players.length,8);assert.equal(typeof a.view.role,'string');
+        });
+
+        it('a cancelled match seats spectators in the lobby instead of stranding them',async()=>{
+            app=await boot({graceMs:150});const players=await started(app);
+            const a=await join('Fan');
+            players[4].terminate();
+            await until(()=>has(a,'disconnect'));
+            const data=app.games.get('knife');
+            assert.equal(data.gameState,0);assert.deepEqual(data.spectators,[]);
+            assert.deepEqual(data.userList,['P0','P1','P2','P3','P5','Fan']);
+        });
+
+        it('spectators beyond the 12-seat limit keep watching until a seat is free',async()=>{
+            app=await boot({});const players=await started(app,12);
+            const a=await join('Fan');
+            finish(players);
+            await sleep(80);
+            const data=app.games.get('knife');
+            assert.equal(data.userList.length,12);assert.deepEqual(data.spectators,['Fan']);
+            players[11].terminate();
+            await until(()=>data.userList.includes('Fan'));
+            assert.deepEqual(data.spectators,[]);
+        });
     });
 });

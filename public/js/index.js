@@ -111,13 +111,14 @@ function renderState(view){
     gameView=view;selection=null;pending=false;
     show('nickWrap',false);show('gameSelectWrap',false);show('contentWrap',true);
     show('btn_start',view.status==='ended'&&(roomUsers?roomUsers[0]:view.players[0].id)===nickname);
-    el('my-role').textContent='你的角色：'+(view.role[1]==='0'?'獨立陣營':view.role[0]==='B'?'藍隊':'紅隊')+'・'+roleNames[Number(view.role[1])]+(view.trueCurse?'｜真詛咒：'+view.trueCurse:'');
+    if(view.spectator)el('my-role').textContent='你正在觀戰（沒有座位；本局結束後加入下一局）'+(view.trueCurse?'｜真詛咒：'+view.trueCurse:'');
+    else el('my-role').textContent='你的角色：'+(view.role[1]==='0'?'獨立陣營':view.role[0]==='B'?'藍隊':'紅隊')+'・'+roleNames[Number(view.role[1])]+(view.trueCurse?'｜真詛咒：'+view.trueCurse:'');
     statusBase=view.status==='ended'?view.event:'持刀者：'+view.holder+'｜'+view.event;
     el('game-status').textContent=statusBase;
-    renderPlayers(view.players);applyAway(view.away);
+    renderPlayers(view.players,view.spectators);applyAway(view.away);
     view.players.forEach((p,i)=>{
         const card=el('player'+i), known=p.role||(p.id===nickname?view.role:(Object.hasOwn(view.known,p.id)?view.known[p.id]:null));
-        card.querySelector('.card').src='./img/'+(known|| (view.clue.id===p.id?'card-'+view.clue.team:'card-back'))+'.png';
+        card.querySelector('.card').src='./img/'+(known|| (view.clue&&view.clue.id===p.id?'card-'+view.clue.team:'card-back'))+'.png';
         card.querySelector('.knife').src='./img/'+(view.holder===p.id?'knife':'knife-back')+'.png';
         p.tokens.forEach((token,slot)=>{
             const mark=card.querySelector('.selection'+(slot+1));
@@ -168,12 +169,12 @@ function roster(msg){
     renderOnlineList(roomUsers);
     if(msg.text)appendChat(decodeText(msg.text));
 }
-function renderPlayers(players){
+function renderPlayers(players,watchers=[]){
     document.querySelectorAll('.player').forEach((card,i)=>{
         card.hidden=!players[i];
         if(players[i])card.querySelector('.nickname').textContent=players[i].id;
     });
-    renderOnlineList(players.map(p=>p.id));
+    renderOnlineList(players.map(p=>p.id).concat(watchers.map(id=>id+'（觀戰）')));
 }
 function styleFrame(body){body.style.cssText='background:#12121f;color:#e8d5b7;font:16px sans-serif;line-height:1.7;overflow-wrap:anywhere;padding:8px';}
 function appendChat(text){const body=el('chatbox').contentDocument?.body;if(!body)return;styleFrame(body);const row=document.createElement('div');row.textContent=text;body.appendChild(row);el('chatbox').contentWindow.scrollTo(0,body.scrollHeight);}

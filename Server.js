@@ -11,7 +11,7 @@ const HEARTBEAT_MS=25000;   // ws ping interval; keeps idle proxies from droppin
 const GRACE_MS=60000;       // how long a dropped Blood Bound player may take to come back mid-match
 function initialData(gameType){
     if(gameType==='dice')return {gameType,userList:[],gameState:0,players:{},goldMine:30,bank:3,stagecoach:0,round:0,rollNumber:0,playersReady:[]};
-    return {gameType:'knife',userList:[],gameState:0,knife:null,haveKnife:'',away:Object.create(null),tokens:Object.create(null)};
+    return {gameType:'knife',userList:[],gameState:0,knife:null,haveKnife:'',spectators:[],away:Object.create(null),tokens:Object.create(null)};
 }
 function createGameServer(options={}){
     const heartbeatMs=options.heartbeatMs??HEARTBEAT_MS,graceMs=options.graceMs??GRACE_MS;
@@ -40,16 +40,19 @@ function createGameServer(options={}){
         clearAllAway();
         const users=data.userList.filter(id=>!gone.has(id)),fresh=initialData('knife');
         gone.forEach(id=>presence.revoke(data,id));
-        fresh.userList=users;presence.keepTokens(data,fresh,users);
+        fresh.userList=users;fresh.spectators=data.spectators.slice();
+        knife.promoteSpectators(wss,fresh,false);
+        presence.keepTokens(data,fresh,[...fresh.userList,...fresh.spectators]);
         games.set('knife',fresh);
-        if(!users.length){games.delete('knife');return;}
+        if(!fresh.userList.length){games.delete('knife');return;}
         roster(fresh,text,'disconnect');
     }
     // After the match ended nobody is disturbed: a leaver is just removed from the roster.
     function leaveQuietly(data,id){
         clearAway(data,id);presence.revoke(data,id);
         data.userList=data.userList.filter(u=>u!==id);
-        if(!data.userList.length){games.delete('knife');return;}
+        if(!data.userList.length&&!data.spectators.length){games.delete('knife');return;}
+        knife.promoteSpectators(wss,data,false);
         roster(data,id+' 離開房間');
     }
     function awayExpired(id){
@@ -68,13 +71,14 @@ function createGameServer(options={}){
     // A returning socket proves its seat with the private token; the name alone is never enough.
     function resume(ws,msg){
         const data=games.get('knife');
-        if(!data||!data.userList.includes(msg.id)||!presence.verify(data,msg.id,msg.token)){sendJson(ws,{type:'resumeFailed',text:'無法恢復連線，請重新加入房間'});return;}
+        const spectating=data?.spectators?.includes(msg.id);
+        if(!data||!(data.userList.includes(msg.id)||spectating)||!presence.verify(data,msg.id,msg.token)){sendJson(ws,{type:'resumeFailed',text:'無法恢復連線，請重新加入房間'});return;}
         for(const old of wss.clients){
             if(old!==ws&&old.gameType==='knife'&&old.id===msg.id){old.superseded=true;sendJson(old,{type:'replaced'});old.terminate();}
         }
         clearAway(data,msg.id);
         ws.id=msg.id;ws.gameType='knife';ws.isAlive=true;
-        if(data.knife&&knife.seated(data,msg.id))knife.publish(wss,data);
+        if(data.knife&&(spectating||knife.seated(data,msg.id)))knife.publish(wss,data);
         else sendJson(ws,{type:'welcome',user:data.userList.slice(),gameState:data.gameState,id:'系統訊息',date:Date.now()});
     }
     wss.on('connection',ws=>{
@@ -102,7 +106,14 @@ function createGameServer(options={}){
             handlers[type](wss,ws,data,msg);
         });
         ws.on('close',()=>{
-            const data=games.get(ws.gameType);if(!data||ws.superseded||!data.userList.includes(ws.id))return;
+            const data=games.get(ws.gameType);if(!data||ws.superseded)return;
+            if(ws.gameType==='knife'&&data.spectators?.includes(ws.id)){
+                // Watchers hold no seat: leaving never starts a grace period or cancels anything.
+                data.spectators=data.spectators.filter(id=>id!==ws.id);presence.revoke(data,ws.id);
+                if(data.knife&&data.gameState===1)knife.publish(wss,data);
+                return;
+            }
+            if(!data.userList.includes(ws.id))return;
             if(ws.gameType==='knife'){
                 // Mid-match drops keep the seat for a grace period; the match is only cancelled if they never return.
                 if(data.gameState===1&&data.knife){markAway(data,ws.id);return;}
@@ -111,6 +122,7 @@ function createGameServer(options={}){
             // Lobby (and Dice Town): existing behaviour, a disconnect resets the room for the others.
             const users=data.userList.filter(id=>id!==ws.id),fresh=initialData(ws.gameType);
             fresh.userList=users;
+            if(ws.gameType==='knife')fresh.spectators=data.spectators.slice();
             if(ws.gameType==='dice')fresh.players=Object.fromEntries(users.map(id=>[id,data.players[id]]));
             else{presence.revoke(data,ws.id);presence.keepTokens(data,fresh,users);}
             games.set(ws.gameType,fresh);
