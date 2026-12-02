@@ -126,7 +126,14 @@ function renderState(view){
         });
         const items=[p.quill?'leader':null,p.shields[0]?p.shields[0]+'-guard':null,p.sword?p.sword+'-sword':null,p.staff?'magic':null,p.fan?'fan':null,p.cursed?'curse':null];
         const descriptions=['族長改由最大數字角色擔任',p.shields.length?'盾牌保護：'+p.shields.join('、'):'','守護中','法杖：陣營指示物改為未知','折扇：不能接受干涉','詛咒：結束時揭曉'];
-        items.forEach((item,j)=>{const mark=card.querySelector('.item'+(j+1));mark.style.backgroundImage=item?'url("./img/'+item+'.png")':'none';mark.title=item?descriptions[j]:'';});
+        items.forEach((item,j)=>{
+            const mark=card.querySelector('.item'+(j+1));
+            // A player protected by both guardians shows both coloured shields in the one shield slot.
+            const both=j===1&&p.shields.length>1;
+            mark.style.backgroundImage=both?p.shields.map(c=>'url("./img/'+c+'-guard.png")').join(','):item?'url("./img/'+item+'.png")':'none';
+            mark.style.backgroundSize=both?'68% 68%':'';mark.style.backgroundPosition=both?'left top, right bottom':'';mark.style.backgroundRepeat=both?'no-repeat':'';
+            mark.title=item?descriptions[j]:'';
+        });
     });
     renderActions();
     if(previous?.gameId!==view.gameId || (view.actions.length && !previous?.actions.length))el('game-controls').scrollIntoView({block:'start'});
