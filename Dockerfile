@@ -19,7 +19,7 @@ RUN npm run build
 RUN rm -rf public && mv dist public
 
 # 清理 devDependencies，縮減 image 體積
-RUN npm prune --production
+RUN npm prune --omit=dev
 
 # 曝露伺服器運行的 PORT
 EXPOSE 3000
